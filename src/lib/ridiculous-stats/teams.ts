@@ -58,7 +58,7 @@ export function teamName(id: string, season: number): string {
   return NAMES[team];
 }
 
-function nickname(id: string, season: number) {
+export function nickname(id: string, season: number) {
   if (franchise(id) === "WAS" && season >= 2020 && season < 2022) return "Football Team";
   return teamName(id, season).split(" ").at(-1)!;
 }
@@ -97,21 +97,18 @@ export const OPPONENT_GROUPS = [
   },
   {
     id: "long-names",
-    wordplay: true,
     label: "against opponents with nicknames of at least eight letters",
     matches: (id: string, season: number) =>
       nickname(id, season).replace(/[^a-z]/gi, "").length >= 8,
   },
   {
     id: "even-names",
-    wordplay: true,
     label: "against opponents with an even number of letters in their nickname",
     matches: (id: string, season: number) =>
       nickname(id, season).replace(/[^a-z]/gi, "").length % 2 === 0,
   },
   {
     id: "odd-names",
-    wordplay: true,
     label: "against opponents with an odd number of letters in their nickname",
     matches: (id: string, season: number) =>
       nickname(id, season).replace(/[^a-z]/gi, "").length % 2 === 1,

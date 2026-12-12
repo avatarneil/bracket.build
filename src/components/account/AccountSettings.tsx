@@ -32,8 +32,8 @@ export function AccountSettings() {
               </span>
             </label>
             <p id="ridiculous-stats-description" className="text-sm leading-relaxed text-gray-400">
-              Add a button to game stats that finds absurdly specific comparisons with real football
-              history. Off by default.
+              Find absurdly specific historical stats for this game, complete with receipts. Off by
+              default.
             </p>
           </div>
           <div className="flex min-h-11 shrink-0 items-center">

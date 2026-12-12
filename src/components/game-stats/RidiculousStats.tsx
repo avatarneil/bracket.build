@@ -49,7 +49,7 @@ export function RidiculousStats({ eventId }: { eventId: string }) {
           signal: controller.signal,
         });
         if (!response.ok)
-          throw new Error("Historical stats are temporarily unavailable. Try again.");
+          throw new Error("Ridiculous stats are temporarily unavailable. Try again.");
         const result: RidiculousResponse = await response.json();
         if (result.eventId !== eventId)
           throw new Error("These stats belong to a different game. Try again.");
@@ -68,7 +68,7 @@ export function RidiculousStats({ eventId }: { eventId: string }) {
             error:
               error instanceof Error
                 ? error.message
-                : "Unable to load historical stats. Try again.",
+                : "Unable to load ridiculous stats. Try again.",
           }));
       }
     })();
@@ -97,7 +97,8 @@ export function RidiculousStats({ eventId }: { eventId: string }) {
     }
   }
 
-  const page = Math.min(receiptPage ?? 0, Math.max(0, Math.ceil((fact?.sampleSize ?? 0) / 10) - 1));
+  const sampleSize = fact?.sampleSize ?? 0;
+  const page = Math.min(receiptPage ?? 0, Math.max(0, Math.ceil(sampleSize / 10) - 1));
   const label =
     current?.error || (data && !fact)
       ? "Try again"
@@ -121,7 +122,7 @@ export function RidiculousStats({ eventId }: { eventId: string }) {
       </div>
       {index == null && (
         <p className="mb-4 text-sm leading-relaxed text-gray-300">
-          What makes this game unusual? Compare its stats with real football history.
+          Find the franchise record that requires the most footnotes.
         </p>
       )}
       <div aria-live="polite" aria-atomic="true" aria-busy={loading}>
@@ -133,13 +134,21 @@ export function RidiculousStats({ eventId }: { eventId: string }) {
         {fact && (
           <>
             <p className="mb-3 break-words text-base leading-relaxed text-white">{fact.text}</p>
-            <p className="mb-4 text-xs leading-relaxed text-gray-300">
-              {new Intl.NumberFormat("en-US").format(fact.sampleSize)} earlier games checked ·{" "}
-              {data?.live ? "Live snapshot" : fact.kind === "since" ? "First since" : "Game record"}
+            <p className="mb-4 text-xs leading-relaxed text-gray-300 tabular-nums">
+              {data.index + 1} of {data.count} ·{" "}
+              {
+                {
+                  since: "First since",
+                  record: "Game record",
+                  streak: "Streak",
+                  split: "Win–loss record",
+                }[fact.kind]
+              }{" "}
+              · {new Intl.NumberFormat("en-US").format(fact.sampleSize)} earlier games checked
               {data?.live && (
                 <>
                   {" "}
-                  · As of{" "}
+                  · Live snapshot as of{" "}
                   {new Intl.DateTimeFormat(undefined, {
                     hour: "numeric",
                     minute: "2-digit",
@@ -187,10 +196,15 @@ export function RidiculousStats({ eventId }: { eventId: string }) {
             {fact.metricLabel} · {fact.team}
           </p>
           <p className="mb-3 break-words text-xs leading-relaxed text-gray-300">
-            {fact.filters.join(" · ")}. Archive from the {fact.coverageStart}; only games before{" "}
-            {displayDate(fact.cutoff)}. Categories use nicknames at game time, counting letters
-            only. Franchise history follows relocations.
+            {fact.filters.join(" · ")}. Archive from the {fact.coverageStart} through the games
+            before {displayDate(fact.cutoff)}.{" "}
+            {fact.nicknameComparison &&
+              "Categories use nicknames at game time, counting letters only. "}
+            Franchise history follows relocations.
           </p>
+          {fact.detail && (
+            <p className="mb-3 break-words text-sm tabular-nums">This game · {fact.detail}</p>
+          )}
           <table className="w-full table-fixed text-left text-sm">
             <caption className="sr-only">Historical games supporting this comparison</caption>
             <thead>
@@ -199,7 +213,7 @@ export function RidiculousStats({ eventId }: { eventId: string }) {
                   Earlier game
                 </th>
                 <th scope="col" className="w-20 pb-2 text-right font-medium">
-                  Value
+                  {fact.kind === "split" || fact.kind === "streak" ? "Score" : "Value"}
                 </th>
               </tr>
             </thead>
@@ -227,9 +241,15 @@ export function RidiculousStats({ eventId }: { eventId: string }) {
                         </span>
                       </>
                     )}
+                    {receipt.detail && (
+                      <span className="block text-xs text-gray-300 tabular-nums">
+                        {receipt.detail}
+                      </span>
+                    )}
                   </td>
                   <td className="py-2 text-right tabular-nums">
                     {new Intl.NumberFormat("en-US").format(receipt.value)}
+                    {receipt.pointsAllowed != null && `–${receipt.pointsAllowed}`}
                   </td>
                 </tr>
               ))}
@@ -263,7 +283,7 @@ export function RidiculousStats({ eventId }: { eventId: string }) {
             rel="noreferrer"
             className="mt-3 inline-flex min-h-11 touch-manipulation items-center rounded text-xs text-violet-200 underline underline-offset-2 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
           >
-            Historical data: nflverse · Current game: ESPN
+            Historical data from nflverse · Current game from {data.source ?? "ESPN"}
           </a>
         </div>
       )}

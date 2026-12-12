@@ -25,9 +25,14 @@ function response(eventId = game.id, index = 0): RidiculousResponse {
       value: index ? 5 : 200,
       team: "Seattle Seahawks",
       text: index
-        ? "Seattle recorded five field goals in this game — their first with at least five against bird-named opponents since November 1, 2020."
-        : "Seattle have 200 rushing yards so far against animal-named opponents.",
-      filters: ["regular-season games", "against animal-named opponents"],
+        ? "Seattle recorded five field goals in a regular-season home game with exactly two punts for the first time since Nov 1, 2020."
+        : "Seattle have 200 rushing yards so far. That’s their most in a regular-season home game with at least three sacks since 2003.",
+      filters: [
+        index
+          ? "regular-season home games with exactly two punts"
+          : "regular-season home games with at least three sacks",
+      ],
+      detail: index ? "field goals made 5 · punts 2" : "rushing yards 200 · sacks made 4",
       sampleSize: 12,
       coverageStart: "2003 season",
       cutoff: "2025-09-01",
@@ -37,7 +42,8 @@ function response(eventId = game.id, index = 0): RidiculousResponse {
         date: `2024-11-${String(i + 1).padStart(2, "0")}`,
         opponent: `Opponent ${i + 1}`,
         location: "home",
-        value: 100 + i,
+        value: index ? (i === 11 ? 5 : 2) : 100 + i,
+        detail: index ? "punts 2" : "sacks made 3",
       })),
     },
   };
@@ -66,7 +72,9 @@ test("generates on demand, shows receipts, paginates, and restores URL state", a
   await expect(card.getByText(/Seattle have 200 rushing/)).toBeVisible();
   await expect(card.getByText(/Live snapshot/)).toBeVisible();
   await card.getByRole("button", { name: "Show the receipts" }).click();
+  await expect(card.getByText("This game · rushing yards 200 · sacks made 4")).toBeVisible();
   await expect(card.getByRole("table").getByRole("row")).toHaveCount(11);
+  await expect(card.getByRole("table").getByText("sacks made 3")).toHaveCount(10);
   await card.getByRole("button", { name: "Next", exact: true }).click();
   await expect(card.getByText("Opponent 11", { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/receipts=.*%3A1/);
@@ -76,6 +84,39 @@ test("generates on demand, shows receipts, paginates, and restores URL state", a
   await expect(card.getByText(/Seattle recorded five field goals/)).toBeVisible();
   await expect(card.getByText(/First since/)).toBeVisible();
   await expect(card.getByRole("table")).toHaveCount(0);
+});
+
+test("a streak shows the qualifying stats and both sides of each score", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.route("**/api/schedule**", (route) => route.fulfill({ json: mockPreseasonSchedule }));
+  const result = response();
+  result.live = false;
+  const fact = result.fact!;
+  fact.kind = "streak";
+  fact.metric = "points";
+  fact.metricLabel = "Final score";
+  fact.value = 17;
+  fact.filters = ["regular-season home games with exactly 3 punts and at least 4 sacks"];
+  fact.text =
+    "The Seahawks had won their previous 12 regular-season home games with exactly 3 punts and at least 4 sacks. They lost 20–17.";
+  fact.detail = "score 17–20 · punts 3 · sacks made 4";
+  fact.receipts = fact.receipts.map((r) => ({
+    ...r,
+    value: 24,
+    pointsAllowed: 10,
+    detail: "punts 3 · sacks made 5",
+  }));
+  await page.route("**/api/ridiculous-stats/**", (route) => route.fulfill({ json: result }));
+  await page.goto(
+    `/?phase=preseason&season=2026&week=3&game=schedule-${game.id}&tab=stats&ridiculous=${game.id}:0`,
+  );
+  const card = page.getByRole("region", { name: "Ridiculous stats" });
+  await card.getByRole("button", { name: "Show the receipts" }).press("Enter");
+  await expect(card.getByText(/This game · score 17–20/)).toBeVisible();
+  await expect(card.getByRole("columnheader", { name: "Score" })).toBeVisible();
+  await expect(card.getByRole("table").getByText("24–10")).toHaveCount(10);
+  await expect(card.getByRole("table").getByText("punts 3 · sacks made 5")).toHaveCount(10);
+  expect(await card.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
 test("recovers from unavailable and empty history without affecting normal stats", async ({

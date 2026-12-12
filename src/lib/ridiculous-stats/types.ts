@@ -52,12 +52,16 @@ export interface Receipt {
   opponent: string;
   location: Location;
   value: number;
+  detail?: string;
+  pointsAllowed?: number;
 }
 
 export interface RidiculousFact {
   id: string;
   text: string;
-  kind: "record" | "since";
+  kind: "record" | "since" | "streak" | "split";
+  detail?: string;
+  nicknameComparison?: true;
   metric: Metric;
   metricLabel: string;
   value: number;
@@ -76,6 +80,7 @@ export interface RidiculousResponse {
   index: number;
   live: boolean;
   asOf: number;
+  source?: "ESPN" | "nflverse";
   message?: string;
 }
 

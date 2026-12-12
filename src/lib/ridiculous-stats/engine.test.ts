@@ -41,7 +41,7 @@ test("generates supported records, ordered receipts, and honest ties", () => {
   assert.equal(fact.sampleSize, 15);
   assert.equal(fact.receipts[0].date, "2024-11-15");
   assert.match(fact.text, /from the 2024 season/);
-  assert.match(fact.text, /200 rushing yards against Philadelphia Eagles in this game/);
+  assert.match(fact.text, /The Patriots had 200 rushing yards against the Eagles/);
   rows.at(-1)!.metrics.rushingYards = 200;
   facts = generateFacts(context(), rows, [2024, 2025]);
   assert.match(facts.find((f) => f.kind === "record")!.text, /tied for the most/);
@@ -101,8 +101,8 @@ test("first-since uses the latest equal-or-higher game and enough intervening ga
   const since = facts.find((f) => f.kind === "since")!;
   assert.ok(since);
   assert.match(since.text, /since Nov 1, 2020/);
-  assert.match(since.text, /at least 200 rushing yards/);
-  assert.match(since.text, /since Nov 1, 2020 against Philadelphia Eagles/);
+  assert.match(since.text, /200 rushing yards.*at least 200/);
+  assert.match(since.text, /since Nov 1, 2020 against the Eagles/);
   assert.equal(since.value, 200);
 });
 
@@ -162,13 +162,16 @@ test("first-since compares rare low totals only after the selected game finishes
   const facts = generateFacts(target, rows, seasons);
   assert.ok(facts.length);
   assert.ok(facts.every((f) => f.kind === "since" && f.value === 3));
-  assert.match(facts[0].text, /recorded 3 points scored against Philadelphia Eagles in this game/);
-  assert.match(facts[0].text, /at most 3 points scored.*since Nov 1, 2020/);
+  assert.match(facts[0].text, /The Patriots scored 3 points against the Eagles/);
+  assert.match(facts[0].text, /at most 3.*since Nov 1, 2020/);
   target.status = "live";
   assert.deepEqual(generateFacts(target, rows, seasons), []);
   target.status = "final";
   target.teams[0].metrics.points = 0;
-  assert.match(generateFacts(target, rows, seasons)[0].text, /at most 0 points scored/);
+  assert.match(
+    generateFacts(target, rows, seasons)[0].text,
+    /scored 0 points.*a zero in that column/,
+  );
 });
 
 test("first-since claims lead records, including when a rare performance ties the record", () => {
@@ -238,15 +241,97 @@ test("equivalent cohorts prefer football context over letter-count labels", () =
   assert.ok(facts.every((f) => !f.id.includes("-names")));
 });
 
+test("one performance stays one story across locations, dates, opponents and nickname filters", () => {
+  const rows = Array.from({ length: 80 }, (_, i) =>
+    game({
+      gameId: `old-${i}`,
+      date: new Date(Date.UTC(2024, 9, i + 1)).toISOString().slice(0, 10),
+      season: 2024,
+      location: i % 3 === 0 ? "away" : "home",
+      opponent: ["PHI", "BAL", "CHI", "DAL"][i % 4],
+      metrics: { ...emptyMeasurements(), rushingYards: 100 },
+    }),
+  );
+  const facts = generateFacts(context(), rows, [2024, 2025]);
+  assert.equal(facts.length, 1);
+  assert.ok(facts[0].sampleSize >= 10 && facts[0].sampleSize < rows.length);
+  assert.equal(facts[0].metric, "rushingYards");
+  assert.ok(!facts[0].nicknameComparison);
+});
+
+test("cats, birds, animals and letter counts compete for a single trailing spot", () => {
+  const target = context();
+  target.teams[0].metrics.sacksMade = 5;
+  target.teams[0].metrics.passingTouchdowns = 4;
+  target.teams[1].metrics = { ...emptyMeasurements(), penalties: 8, penaltyYards: 90 };
+  target.teams[0].metrics.penaltyYards = 56;
+  const rows = history().map((g, i) => ({
+    ...g,
+    opponent: i < 12 ? (i % 2 ? "BAL" : "SEA") : "DAL",
+    metrics: {
+      ...emptyMeasurements(),
+      rushingYards: i < 12 ? 100 : 250,
+      sacksMade: i < 12 ? 1 : 6,
+      passingTouchdowns: 1,
+    },
+  }));
+  const deck = generateFacts(target, rows, [2024, 2025]);
+  assert.equal(deck[0].kind, "record");
+  assert.equal(deck.filter((f) => f.nicknameComparison).length, 1);
+  assert.ok(deck.at(-1)!.nicknameComparison);
+  assert.deepEqual(generateFacts(target, [...rows].reverse(), [2025, 2024]), deck);
+});
+
+test("deck skips repeated evidence and mirrored stats even when both sides set records", () => {
+  const target = context();
+  target.teams[0].metrics = { ...emptyMeasurements(), points: 30, punts: 0, interceptionsMade: 3 };
+  target.teams[1].metrics = { ...emptyMeasurements(), pointsAllowed: 30, interceptionsThrown: 3 };
+  const rows = history().flatMap((g) => [
+    { ...g, metrics: { ...emptyMeasurements(), points: 20, punts: 4, interceptionsMade: 0 } },
+    {
+      ...g,
+      team: "PHI",
+      opponent: "NE",
+      metrics: { ...emptyMeasurements(), pointsAllowed: 20, interceptionsThrown: 0 },
+    },
+  ]);
+  const deck = generateFacts(target, rows, [2024, 2025]);
+  assert.equal(deck.length, 3);
+  assert.equal(deck.filter((f) => /:interceptions(Made|Thrown):/.test(f.id)).length, 1);
+  assert.equal(deck.filter((f) => /:points(Allowed)?:/.test(f.id)).length, 1);
+  assert.equal(deck.filter((f) => f.metric === "punts").length, 1);
+});
+
+test("singular counts and live verbs read naturally", () => {
+  const target = context("live");
+  target.teams[0].metrics = {
+    ...emptyMeasurements(),
+    interceptionsThrown: 1,
+    completions: 1,
+    penalties: 1,
+  };
+  const rows = history().map((g) => ({
+    ...g,
+    metrics: { ...emptyMeasurements(), interceptionsThrown: 0, completions: 0, penalties: 0 },
+  }));
+  const text = generateFacts(target, rows, [2024, 2025])
+    .map((f) => f.text)
+    .join(" ");
+  assert.match(text, /have thrown 1 interception so far/);
+  assert.match(text, /have 1 completed pass so far/);
+  assert.match(text, /have 1 penalty so far/);
+});
+
 test("letter counts share one trailing slot, even when team variety or first-since would favor them", () => {
   const target = context("live");
+  for (const team of target.teams) team.date = "2025-11-16";
   const rows = target.teams.flatMap((team) =>
     Array.from({ length: 32 }, (_, i) =>
       game({
         gameId: `${team.team}-${i}`,
         team: team.team,
         season: 2024,
-        date: new Date(Date.UTC(2024, 9, i + 1)).toISOString().slice(0, 10),
+        date: new Date(Date.UTC(2024, 9, i + 2)).toISOString().slice(0, 10),
         opponent: ["LAC", "TEN", "DAL", "BUF"][i % 4],
         metrics: {
           ...emptyMeasurements(),
