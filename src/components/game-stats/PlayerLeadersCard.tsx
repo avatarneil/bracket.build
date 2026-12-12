@@ -1,6 +1,4 @@
-"use client";
-
-import { cn, getContrastSafeColor } from "@/lib/utils";
+import { getContrastSafeColor } from "@/lib/utils";
 import type { PlayerLeaders, PlayerStatLine } from "@/types";
 
 interface PlayerLeadersCardProps {
@@ -12,82 +10,31 @@ interface PlayerLeadersCardProps {
   homeColor: string;
 }
 
-interface LeaderRowProps {
-  category: string;
-  awayLeader: PlayerStatLine | null;
-  homeLeader: PlayerStatLine | null;
-  awayColor: string;
-  homeColor: string;
-}
-
-function LeaderRow({ category, awayLeader, homeLeader, awayColor, homeColor }: LeaderRowProps) {
+function Leader({ player }: { player: PlayerStatLine | null }) {
+  if (!player) return <p className="text-xs text-zinc-400">No stats yet</p>;
   return (
-    <div className="rounded-lg bg-gray-800/50 p-3">
-      <div className="mb-2 text-center text-[10px] font-medium uppercase tracking-wider text-gray-500">
-        {category}
-      </div>
-
-      <div className="flex items-stretch gap-3">
-        {/* Away player */}
-        <div className="flex-1 text-center">
-          {awayLeader ? (
-            <div className="space-y-1">
-              {awayLeader.headshot && (
-                <div
-                  className="mx-auto h-10 w-10 overflow-hidden rounded-full border-2"
-                  style={{ borderColor: awayColor }}
-                >
-                  <img
-                    src={awayLeader.headshot}
-                    alt={awayLeader.name}
-                    width={40}
-                    height={40}
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-              )}
-              <div className="text-xs font-medium text-white truncate">{awayLeader.name}</div>
-              <div className="text-[10px] text-gray-400">{awayLeader.position}</div>
-              <div className="text-xs font-mono text-gray-300">{awayLeader.stats}</div>
-            </div>
-          ) : (
-            <div className="text-xs text-gray-600">—</div>
-          )}
-        </div>
-
-        {/* Divider */}
-        <div className="w-px bg-gray-700" />
-
-        {/* Home player */}
-        <div className="flex-1 text-center">
-          {homeLeader ? (
-            <div className="space-y-1">
-              {homeLeader.headshot && (
-                <div
-                  className="mx-auto h-10 w-10 overflow-hidden rounded-full border-2"
-                  style={{ borderColor: homeColor }}
-                >
-                  <img
-                    src={homeLeader.headshot}
-                    alt={homeLeader.name}
-                    width={40}
-                    height={40}
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-              )}
-              <div className="text-xs font-medium text-white truncate">{homeLeader.name}</div>
-              <div className="text-[10px] text-gray-400">{homeLeader.position}</div>
-              <div className="text-xs font-mono text-gray-300">{homeLeader.stats}</div>
-            </div>
-          ) : (
-            <div className="text-xs text-gray-600">—</div>
-          )}
-        </div>
-      </div>
+    <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
+      {player.headshot && (
+        <img
+          src={player.headshot}
+          alt=""
+          loading="lazy"
+          width={52}
+          height={38}
+          className="mx-auto h-10 object-contain"
+        />
+      )}
+      <p className="text-sm font-semibold">{player.name}</p>
+      <p className="text-xs leading-5 tabular-nums text-zinc-300 sm:text-sm">{player.stats}</p>
     </div>
   );
 }
+
+const categories = [
+  ["passer", "Passing"],
+  ["rusher", "Rushing"],
+  ["receiver", "Receiving"],
+] as const;
 
 export function PlayerLeadersCard({
   awayLeaders,
@@ -98,36 +45,29 @@ export function PlayerLeadersCard({
   homeColor,
 }: PlayerLeadersCardProps) {
   return (
-    <div className="space-y-3">
-      {/* Team headers */}
-      <div className="flex items-center justify-between px-3 text-xs font-medium">
-        <span style={{ color: getContrastSafeColor(awayColor) }}>{awayTeamName}</span>
-        <span style={{ color: getContrastSafeColor(homeColor) }}>{homeTeamName}</span>
+    <div className="text-center">
+      <div className="grid grid-cols-2 gap-3 text-sm font-semibold">
+        {[awayTeamName, homeTeamName].map((name, i) => (
+          <div
+            key={i}
+            className="truncate border-b-2 pb-2"
+            style={{ borderColor: getContrastSafeColor(i ? homeColor : awayColor) }}
+          >
+            {name}
+          </div>
+        ))}
       </div>
-
-      <LeaderRow
-        category="Passing"
-        awayLeader={awayLeaders.passer}
-        homeLeader={homeLeaders.passer}
-        awayColor={awayColor}
-        homeColor={homeColor}
-      />
-
-      <LeaderRow
-        category="Rushing"
-        awayLeader={awayLeaders.rusher}
-        homeLeader={homeLeaders.rusher}
-        awayColor={awayColor}
-        homeColor={homeColor}
-      />
-
-      <LeaderRow
-        category="Receiving"
-        awayLeader={awayLeaders.receiver}
-        homeLeader={homeLeaders.receiver}
-        awayColor={awayColor}
-        homeColor={homeColor}
-      />
+      <div className="divide-y divide-white/10">
+        {categories.map(([key, label]) => (
+          <section key={key} className="py-3">
+            <h3 className="mb-2 text-xs font-medium text-zinc-400">{label}</h3>
+            <div className="grid grid-cols-2 gap-3">
+              <Leader player={awayLeaders[key]} />
+              <Leader player={homeLeaders[key]} />
+            </div>
+          </section>
+        ))}
+      </div>
     </div>
   );
 }

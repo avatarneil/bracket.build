@@ -1,7 +1,7 @@
 "use client";
 
 import { CollegePlayoffBracket } from "@/components/bracket/CollegePlayoffBracket";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AccountControls } from "@/components/AccountControls";
 import { BracketControls } from "@/components/BracketControls";
 import { Bracket } from "@/components/bracket/Bracket";
@@ -20,15 +20,22 @@ import { GameDialogProvider, useGameDialog } from "@/contexts/GameDialogContext"
 import { useView, ViewProvider } from "@/contexts/ViewContext";
 import { PLAYOFF_SEASON_YEAR } from "@/data/teams";
 import { useSeasonSchedule } from "@/hooks/useSeasonSchedule";
+import { hasInProgressGames } from "@/lib/espn-api";
 import { getStoredUser } from "@/lib/storage";
 import { scheduleGameToLiveInfo } from "@/lib/schedule-game";
 import { cn } from "@/lib/utils";
 
 function BracketApp() {
-  const { refreshLiveResults, bracket } = useBracket();
+  const { refreshLiveResults, getAllLiveGames, isLoadingLiveResults, bracket } = useBracket();
   const { viewMode } = useView();
-  const { selectedGame, activeTab, closeGameDialog, setActiveTab, registerScheduleGames } =
-    useGameDialog();
+  const {
+    selectedGame,
+    activeTab,
+    openGameDialog,
+    closeGameDialog,
+    setActiveTab,
+    registerScheduleGames,
+  } = useGameDialog();
   const {
     league,
     selectLeague,
@@ -50,6 +57,19 @@ function BracketApp() {
   const isPostseason = selectedPhase === "postseason";
   const visibleSchedule = schedule?.phase === selectedPhase ? schedule : null;
   const liveGames = visibleSchedule?.games.filter((game) => game.isInProgress) ?? [];
+  const switchableGames =
+    selectedGame && (isPostseason || !isWideScheduleLayout)
+      ? !selectedGame.matchup.id.startsWith("schedule-")
+        ? getAllLiveGames().filter((game) => game.liveResult.isInProgress)
+        : liveGames.map(scheduleGameToLiveInfo)
+      : [];
+  const liveIndex = switchableGames.findIndex(
+    (game) => selectedGame?.matchup.id === game.matchup.id,
+  );
+  const nextLiveGame =
+    liveIndex >= 0 && switchableGames.length > 1
+      ? switchableGames[(liveIndex + 1) % switchableGames.length]
+      : null;
   const splitView =
     !isPostseason && isWideScheduleLayout && (!!selectedGame || liveGames.length > 0);
   const seasonLabel = visibleSchedule
@@ -101,12 +121,20 @@ function BracketApp() {
     document.title = `${isCollege ? (visibleSchedule.phase === "postseason" ? "College Football Bowls & CFP" : "College Football") : phaseLabel} ${visibleSchedule.seasonYear} | bracket.build`;
   }, [visibleSchedule, isCollege]);
 
-  // Auto-fetch live results on initial load
-  useEffect(() => {
-    if (isHydrated && showBracket && !bracket.liveResults) {
-      refreshLiveResults();
+  // Check for playoff kickoff on schedule refresh. Once a game starts,
+  // BracketProvider receives score updates through the standings stream.
+  const checkStandings = useEffectEvent(() => {
+    if (
+      !isLoadingLiveResults &&
+      !hasInProgressGames(bracket.liveResults) &&
+      !bracket.liveResults?.superBowl?.isComplete
+    ) {
+      void refreshLiveResults();
     }
-  }, [isHydrated, showBracket, bracket.liveResults, refreshLiveResults]);
+  });
+  useEffect(() => {
+    if (isHydrated && showBracket) checkStandings();
+  }, [isHydrated, showBracket, visibleSchedule]);
 
   if (!isHydrated) {
     return (
@@ -334,6 +362,7 @@ function BracketApp() {
             liveResult={selectedGame.liveResult}
             activeTab={activeTab}
             onTabChange={setActiveTab}
+            onNextGame={nextLiveGame ? () => openGameDialog(nextLiveGame, activeTab) : undefined}
           />
         )}
       </main>

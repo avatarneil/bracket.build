@@ -75,6 +75,8 @@ export function useGameStats(
         isLoading: false,
         error: e instanceof Error ? e : new Error("Unknown error"),
       }));
+    } finally {
+      if (request.current === controller) request.current = null;
     }
   }, [eventId, isOpen, league]);
 
@@ -90,7 +92,7 @@ export function useGameStats(
   useEffect(() => {
     if (!eventId || !isOpen || !autoRefresh || isComplete) return;
     const refreshIfVisible = () => {
-      if (document.visibilityState === "visible") void fetchStats();
+      if (!request.current && document.visibilityState === "visible") void fetchStats();
     };
     const interval = setInterval(refreshIfVisible, isLive ? 10_000 : 60_000);
     document.addEventListener("visibilitychange", refreshIfVisible);

@@ -134,6 +134,7 @@ function BracketProviderState({
     // Only subscribe when there are live games
     if (!hasLiveGames) return;
 
+    const controller = new AbortController();
     // Create SSE connection
     const eventSource = new EventSource("/api/standings/stream");
     eventSourceRef.current = eventSource;
@@ -154,18 +155,26 @@ function BracketProviderState({
 
       // Fall back to polling if SSE fails
       if (!fallbackIntervalRef.current) {
-        fallbackIntervalRef.current = setInterval(() => {
-          fetch("/api/standings")
-            .then((res) => res.json())
-            .then((results: LiveResults) => {
-              dispatch({ type: "SET_LIVE_RESULTS", results });
-            })
-            .catch((err) => console.error("Fallback refresh failed:", err));
+        let pending = false;
+        fallbackIntervalRef.current = setInterval(async () => {
+          if (pending || document.visibilityState !== "visible") return;
+          pending = true;
+          try {
+            const response = await fetch("/api/standings", { signal: controller.signal });
+            if (!response.ok) throw new Error(`Standings request failed: ${response.status}`);
+            const results: LiveResults = await response.json();
+            if (!controller.signal.aborted) dispatch({ type: "SET_LIVE_RESULTS", results });
+          } catch (error) {
+            if (!controller.signal.aborted) console.error("Fallback refresh failed:", error);
+          } finally {
+            pending = false;
+          }
         }, FALLBACK_REFRESH_INTERVAL);
       }
     };
 
     return () => {
+      controller.abort();
       if (eventSourceRef.current) {
         eventSourceRef.current.close();
         eventSourceRef.current = null;
@@ -356,154 +365,66 @@ function BracketProviderState({
       );
     };
 
-    // AFC Wild Card
-    for (const lr of liveResults.afc.wildCard) {
-      const matchup = findMatchupByTeams(bracket.afc.wildCard, lr);
+    // A user's picks can differ from the teams that actually advanced.
+    // In that case link the real game by its event ID without editing the bracket.
+    const addGame = (
+      liveResult: LiveMatchupResult,
+      conference: LiveGameInfo["conference"],
+      round: LiveGameInfo["round"],
+      matchup?: LiveGameInfo["matchup"],
+      slot?: LiveGameInfo["matchup"] | null,
+    ) => {
       if (matchup) {
-        games.push({
-          matchup,
-          liveResult: lr,
-          conference: "AFC",
-          round: "wildCard",
-        });
+        games.push({ matchup, liveResult, conference, round });
+        return;
       }
-    }
+      const homeTeam = findTeamById(liveResult.homeTeamId);
+      const awayTeam = findTeamById(liveResult.awayTeamId);
+      if (!homeTeam || !awayTeam) return;
+      games.push({
+        liveResult,
+        conference,
+        round,
+        matchup: {
+          id: slot?.id ?? liveResult.matchupId.toLowerCase(),
+          homeTeam,
+          awayTeam,
+          conference,
+          round,
+          winner: null,
+          gameNumber: 0,
+        },
+      });
+    };
 
-    // NFC Wild Card
-    for (const lr of liveResults.nfc.wildCard) {
-      const matchup = findMatchupByTeams(bracket.nfc.wildCard, lr);
-      if (matchup) {
-        games.push({
-          matchup,
-          liveResult: lr,
-          conference: "NFC",
-          round: "wildCard",
-        });
-      }
-    }
-
-    // AFC Divisional
-    for (const lr of liveResults.afc.divisional) {
-      const matchup = findMatchupByTeams(bracket.afc.divisional, lr);
-      if (matchup) {
-        games.push({
-          matchup,
-          liveResult: lr,
-          conference: "AFC",
-          round: "divisional",
-        });
-      }
-    }
-
-    // NFC Divisional
-    for (const lr of liveResults.nfc.divisional) {
-      const matchup = findMatchupByTeams(bracket.nfc.divisional, lr);
-      if (matchup) {
-        games.push({
-          matchup,
-          liveResult: lr,
-          conference: "NFC",
-          round: "divisional",
-        });
-      }
-    }
-
-    // AFC Championship - show even if bracket teams don't match
-    if (liveResults.afc.championship && bracket.afc.championship) {
-      const lr = liveResults.afc.championship;
-      const matchup = bracket.afc.championship;
-      const teamsMatch =
-        matchup.homeTeam &&
-        matchup.awayTeam &&
-        ((matchup.homeTeam.id === lr.homeTeamId && matchup.awayTeam.id === lr.awayTeamId) ||
-          (matchup.homeTeam.id === lr.awayTeamId && matchup.awayTeam.id === lr.homeTeamId));
-
-      if (teamsMatch) {
-        games.push({
-          matchup,
-          liveResult: lr,
-          conference: "AFC",
-          round: "conference",
-        });
-      } else {
-        const homeTeam = findTeamById(lr.homeTeamId);
-        const awayTeam = findTeamById(lr.awayTeamId);
-        if (homeTeam && awayTeam) {
-          games.push({
-            matchup: { ...matchup, homeTeam, awayTeam },
-            liveResult: lr,
-            conference: "AFC",
-            round: "conference",
-          });
+    for (const side of ["afc", "nfc"] as const) {
+      const conference = side === "afc" ? "AFC" : "NFC";
+      for (const round of ["wildCard", "divisional"] as const) {
+        for (const result of liveResults[side][round]) {
+          addGame(result, conference, round, findMatchupByTeams(bracket[side][round], result));
         }
       }
-    }
-
-    // NFC Championship - show even if bracket teams don't match
-    if (liveResults.nfc.championship && bracket.nfc.championship) {
-      const lr = liveResults.nfc.championship;
-      const matchup = bracket.nfc.championship;
-      const teamsMatch =
-        matchup.homeTeam &&
-        matchup.awayTeam &&
-        ((matchup.homeTeam.id === lr.homeTeamId && matchup.awayTeam.id === lr.awayTeamId) ||
-          (matchup.homeTeam.id === lr.awayTeamId && matchup.awayTeam.id === lr.homeTeamId));
-
-      if (teamsMatch) {
-        games.push({
-          matchup,
-          liveResult: lr,
-          conference: "NFC",
-          round: "conference",
-        });
-      } else {
-        const homeTeam = findTeamById(lr.homeTeamId);
-        const awayTeam = findTeamById(lr.awayTeamId);
-        if (homeTeam && awayTeam) {
-          games.push({
-            matchup: { ...matchup, homeTeam, awayTeam },
-            liveResult: lr,
-            conference: "NFC",
-            round: "conference",
-          });
-        }
+      const final = liveResults[side].championship;
+      if (final) {
+        const slot = bracket[side].championship;
+        addGame(
+          final,
+          conference,
+          "conference",
+          slot ? findMatchupByTeams([slot], final) : undefined,
+          slot,
+        );
       }
     }
-
-    // Super Bowl - always show if live data exists, even if bracket teams don't match
-    if (liveResults.superBowl && bracket.superBowl) {
-      const lr = liveResults.superBowl;
-      const matchup = bracket.superBowl;
-      const teamsMatch =
-        matchup.homeTeam &&
-        matchup.awayTeam &&
-        ((matchup.homeTeam.id === lr.homeTeamId && matchup.awayTeam.id === lr.awayTeamId) ||
-          (matchup.homeTeam.id === lr.awayTeamId && matchup.awayTeam.id === lr.homeTeamId));
-
-      if (teamsMatch) {
-        games.push({
-          matchup,
-          liveResult: lr,
-          conference: "superBowl",
-          round: "superBowl",
-        });
-      } else {
-        // Bracket teams don't match or are null - populate from live data
-        const homeTeam = findTeamById(lr.homeTeamId);
-        const awayTeam = findTeamById(lr.awayTeamId);
-        if (homeTeam && awayTeam) {
-          games.push({
-            matchup: {
-              ...matchup,
-              homeTeam,
-              awayTeam,
-            },
-            liveResult: lr,
-            conference: "superBowl",
-            round: "superBowl",
-          });
-        }
-      }
+    if (liveResults.superBowl) {
+      const slot = bracket.superBowl;
+      addGame(
+        liveResults.superBowl,
+        "superBowl",
+        "superBowl",
+        slot ? findMatchupByTeams([slot], liveResults.superBowl) : undefined,
+        slot,
+      );
     }
 
     // Sort: in-progress first, then completed, then by round

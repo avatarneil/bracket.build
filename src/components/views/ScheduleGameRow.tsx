@@ -15,8 +15,11 @@ export function TeamLine({
   score,
   large = false,
 }: {
-  team: ScheduleGame["homeTeam"];
-  game: ScheduleGame;
+  team: Pick<
+    ScheduleGame["homeTeam"],
+    "id" | "logoUrl" | "record" | "name" | "displayName" | "abbreviation"
+  >;
+  game: Pick<ScheduleGame, "league" | "isComplete" | "isInProgress" | "possession" | "winnerId">;
   score: number | null;
   large?: boolean;
 }) {
@@ -74,7 +77,7 @@ export function TeamLine({
 }
 
 export function ScheduleGameRow({ game }: { game: ScheduleGame }) {
-  const { openGameDialog, selectedGame } = useGameDialog();
+  const { openGameDialog, activeTab, selectedGame } = useGameDialog();
   const isSelected = selectedGame?.matchup.id === `schedule-${game.id}`;
   const broadcast = game.broadcasts.join(", ");
   const content = (
@@ -125,7 +128,9 @@ export function ScheduleGameRow({ game }: { game: ScheduleGame }) {
       {game.isInProgress || game.isComplete ? (
         <button
           type="button"
-          onClick={() => openGameDialog(scheduleGameToLiveInfo(game))}
+          onClick={() =>
+            openGameDialog(scheduleGameToLiveInfo(game), selectedGame ? activeTab : "stats")
+          }
           aria-label={`View ${game.isComplete ? "final stats" : "live updates"} for ${game.awayTeam.displayName} at ${game.homeTeam.displayName}`}
           aria-describedby={`score-${game.id}`}
           className="group block w-full cursor-pointer touch-manipulation px-2 py-3 text-left hover:bg-white/[0.07] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white sm:px-4"

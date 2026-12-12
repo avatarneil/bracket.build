@@ -1,6 +1,6 @@
 "use client";
 
-import { RefreshCw, X } from "lucide-react";
+import { ChevronRight, RefreshCw, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ExpandableDrives } from "@/components/game-stats/ExpandableDrives";
 import { GameStatsLoading } from "@/components/game-stats/GameStatsLoading";
@@ -26,6 +26,7 @@ interface GameStatsDialogProps {
   onOpenChange: (open: boolean) => void;
   matchup: Matchup;
   liveResult: LiveMatchupResult | null;
+  onNextGame?: () => void;
   variant?: "dialog" | "panel";
   /** Controlled active tab (optional - if not provided, uses internal state) */
   activeTab?: TabId;
@@ -47,6 +48,7 @@ export function GameStatsDialog({
   onOpenChange,
   matchup,
   liveResult,
+  onNextGame,
   variant = "dialog",
   activeTab: controlledActiveTab,
   onTabChange,
@@ -139,7 +141,7 @@ export function GameStatsDialog({
     !isComplete &&
     (variant === "panel" || liveResult?.isInProgress || stats?.isInProgress),
   );
-  const fieldStatus = isLoading && !stats ? "loading" : error ? "unavailable" : "ready";
+  const fieldStatus = isLoading && !stats ? "loading" : error && !stats ? "unavailable" : "ready";
   const winnerId =
     isComplete && latestHomeScore != null && latestAwayScore != null
       ? latestHomeScore > latestAwayScore
@@ -152,11 +154,10 @@ export function GameStatsDialog({
   // Get game status text
   const getStatusText = () => {
     if (isComplete) return "FINAL";
-    if (liveResult?.isHalftime) return "HALFTIME";
-    if (liveResult?.isEndOfQuarter && liveResult.quarter) {
-      return `END ${formatQuarter(liveResult.quarter)}`;
-    }
+    if (stats?.isHalftime ?? liveResult?.isHalftime) return "HALFTIME";
     const quarter = stats?.quarter ?? liveResult?.quarter;
+    if ((stats?.isEndOfQuarter ?? liveResult?.isEndOfQuarter) && quarter)
+      return `END ${formatQuarter(quarter)}`;
     const timeRemaining = stats?.timeRemaining ?? liveResult?.timeRemaining;
     if (quarter && timeRemaining) {
       return `${formatQuarter(quarter)} ${timeRemaining}`;
@@ -199,109 +200,126 @@ export function GameStatsDialog({
   };
 
   const content = (
-    <div className={cn("flex min-h-0 w-full min-w-0 flex-col", variant === "dialog" && "h-full")}>
-      {/* Custom header with team info */}
-      <div className="border-b border-gray-700 px-4 py-4 md:px-6">
-        {/* Reserve a row so the close target never covers either team. */}
-        <div className="mb-2 flex justify-end">
+    <div
+      className={cn(
+        "flex min-h-0 w-full min-w-0 flex-col",
+        variant === "dialog" &&
+          "h-full [@media(max-height:34rem)]:overflow-y-auto [@media(max-height:34rem)]:overscroll-contain",
+      )}
+    >
+      <header className="shrink-0 px-3 pb-4 sm:px-5">
+        <div className="-mr-2 mb-1 flex items-center text-xs font-medium text-zinc-400">
+          <div className="mr-auto truncate tabular-nums">
+            ESPN
+            {lastUpdated && (
+              <>
+                {" "}
+                ·{" "}
+                {lastUpdated.toLocaleTimeString([], {
+                  hour: "numeric",
+                  minute: "2-digit",
+                  second: "2-digit",
+                })}
+              </>
+            )}
+          </div>
+          {onNextGame && (
+            <button
+              type="button"
+              onClick={onNextGame}
+              className="flex min-h-11 shrink-0 touch-manipulation items-center px-1 text-zinc-200 hover:text-white focus-visible:outline-2 focus-visible:outline-white"
+            >
+              Next game <ChevronRight className="size-4" aria-hidden="true" />
+            </button>
+          )}
+          {isLive && (
+            <button
+              type="button"
+              onClick={refetch}
+              disabled={isLoading}
+              aria-label="Refresh"
+              className="grid size-11 shrink-0 touch-manipulation place-items-center hover:text-white focus-visible:outline-2 focus-visible:outline-white disabled:opacity-60"
+            >
+              <RefreshCw
+                aria-hidden="true"
+                className={cn("size-4", isLoading && "motion-safe:animate-spin")}
+              />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onOpenChange(false)}
             aria-label="Close"
-            className="flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-gray-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            className="grid size-11 shrink-0 touch-manipulation place-items-center hover:text-white focus-visible:outline-2 focus-visible:outline-white"
           >
-            <X className="h-5 w-5" aria-hidden="true" />
+            <X className="size-5" aria-hidden="true" />
           </button>
         </div>
-
-        {/* Team matchup header */}
-        <div className="flex items-center justify-between gap-1 sm:gap-2">
-          {/* Away team */}
-          <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-3">
-            {awayTeam && (
-              <img
-                src={awayTeam.logoUrl}
-                alt={awayTeam.name}
-                width={48}
-                height={48}
-                className="h-10 w-10 md:h-12 md:w-12"
-              />
-            )}
-            <div className="min-w-0">
-              <div className="truncate text-xs font-medium text-gray-400 md:text-sm">
-                {awayTeam?.city}
-              </div>
-              <div className="truncate text-sm font-bold text-white md:text-base">
-                {awayTeam?.name}
-              </div>
-            </div>
-          </div>
-
-          {/* Scores and status */}
-          <div className="flex shrink-0 flex-col items-center sm:px-2">
-            <div className="flex items-center gap-1 sm:gap-3">
-              <span
-                className={cn(
-                  "text-2xl font-bold tabular-nums md:text-3xl",
-                  isLive
-                    ? "text-yellow-400"
-                    : winnerId === matchup.awayTeam?.id
-                      ? "text-green-400"
-                      : "text-white",
-                )}
-              >
-                {latestAwayScore ?? "-"}
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+          {[awayTeam, homeTeam].map(
+            (team, i) =>
+              team && (
+                <div
+                  key={team.id}
+                  className={cn(
+                    "row-start-1 flex min-w-0 flex-col items-center gap-1 sm:gap-3",
+                    i ? "col-start-3 sm:flex-row-reverse sm:text-right" : "col-start-1 sm:flex-row",
+                  )}
+                >
+                  <img
+                    src={team.logoUrl}
+                    alt={team.name}
+                    width={48}
+                    height={48}
+                    className="size-9 shrink-0 sm:size-12 rounded-md bg-zinc-100 object-contain p-0.5"
+                  />
+                  <div
+                    className={cn(
+                      "w-full min-w-0 text-center sm:w-auto",
+                      i ? "sm:text-right" : "sm:text-left",
+                    )}
+                  >
+                    <div className="hidden truncate text-xs text-zinc-400 sm:block">
+                      {team.city}
+                    </div>
+                    <div className="truncate text-sm font-semibold sm:text-base">{team.name}</div>
+                  </div>
+                </div>
+              ),
+          )}
+          <div
+            role="status"
+            aria-label={gameDetailsLabel}
+            aria-atomic="true"
+            className="col-start-2 row-start-1 text-center tabular-nums"
+          >
+            <div className="flex items-center justify-center gap-2 text-3xl font-bold tracking-tight sm:text-4xl">
+              <span className={cn(winnerId && winnerId !== awayTeam?.id && "text-zinc-400")}>
+                {latestAwayScore ?? "–"}
               </span>
-              <span className="text-gray-500">-</span>
-              <span
-                className={cn(
-                  "text-2xl font-bold tabular-nums md:text-3xl",
-                  isLive
-                    ? "text-yellow-400"
-                    : winnerId === matchup.homeTeam?.id
-                      ? "text-green-400"
-                      : "text-white",
-                )}
-              >
-                {latestHomeScore ?? "-"}
+              <div aria-hidden="true" className="text-xl font-normal text-zinc-500">
+                –
+              </div>
+              <span className={cn(winnerId && winnerId !== homeTeam?.id && "text-zinc-400")}>
+                {latestHomeScore ?? "–"}
               </span>
             </div>
             <div
               className={cn(
-                "mt-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider",
-                isLive
-                  ? "bg-yellow-500/20 text-yellow-400"
-                  : isComplete
-                    ? "bg-gray-700 text-gray-300"
-                    : "bg-gray-800 text-gray-400",
+                "mt-1 text-xs font-semibold",
+                isLive ? "text-amber-300" : "text-zinc-300",
               )}
             >
               {getStatusText()}
             </div>
           </div>
-
-          {/* Home team */}
-          <div className="flex min-w-0 flex-1 flex-row-reverse items-center gap-2 md:gap-3">
-            {homeTeam && (
-              <img
-                src={homeTeam.logoUrl}
-                alt={homeTeam.name}
-                width={48}
-                height={48}
-                className="h-10 w-10 md:h-12 md:w-12"
-              />
-            )}
-            <div className="min-w-0 text-right">
-              <div className="truncate text-xs font-medium text-gray-400 md:text-sm">
-                {homeTeam?.city}
-              </div>
-              <div className="truncate text-sm font-bold text-white md:text-base">
-                {homeTeam?.name}
-              </div>
-            </div>
-          </div>
         </div>
-      </div>
+        {error && stats && (
+          <p role="status" className="mt-2 text-center text-xs text-amber-200">
+            Update failed. Showing the last available stats.
+          </p>
+        )}
+      </header>
 
       {showFieldPosition && homeTeam && awayTeam && (
         <LiveFieldPosition
@@ -318,7 +336,7 @@ export function GameStatsDialog({
       <div
         role="tablist"
         aria-label="Game details"
-        className="flex items-center justify-between border-b border-gray-700 px-1 sm:px-3 md:px-4"
+        className="flex shrink-0 items-center justify-between border-b border-white/15 px-1 sm:px-3 md:px-4"
       >
         {tabs.map((tab, index) => (
           <button
@@ -332,7 +350,7 @@ export function GameStatsDialog({
             onClick={() => setActiveTab(tab.id)}
             onKeyDown={(e) => handleTabKeyDown(e, index)}
             className={cn(
-              "relative min-h-11 min-w-11 touch-manipulation px-1 py-2 text-xs font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white min-[375px]:text-sm sm:px-2 md:text-base",
+              "relative grow min-h-11 min-w-11 touch-manipulation px-1 py-2 text-xs font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white min-[375px]:text-sm sm:px-2 md:text-base",
               activeTab === tab.id ? "text-white" : "text-gray-400 hover:text-gray-200",
             )}
           >
@@ -342,35 +360,24 @@ export function GameStatsDialog({
             )}
           </button>
         ))}
-
-        {/* Refresh button */}
-        {isLive && (
-          <button
-            type="button"
-            onClick={() => refetch()}
-            disabled={isLoading}
-            aria-label="Refresh"
-            className="flex min-h-11 min-w-11 touch-manipulation items-center justify-center gap-1.5 text-xs text-gray-400 hover:text-white focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50 sm:ml-auto"
-          >
-            <RefreshCw className={cn("h-3.5 w-3.5", isLoading && "animate-spin")} />
-            <span className="hidden sm:inline">Refresh</span>
-          </button>
-        )}
       </div>
 
       {/* Content area */}
       <div
+        key={`${eventId}-${activeTab}`}
+        tabIndex={0}
         role="tabpanel"
         id={`tabpanel-${activeTab}`}
         aria-labelledby={`tab-${activeTab}`}
         className={cn(
-          "px-4 py-4 md:px-6 md:py-5",
-          variant === "dialog" && "min-h-0 flex-1 overflow-y-auto overscroll-contain",
+          "px-4 py-4 md:px-6 md:py-5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white",
+          variant === "dialog" &&
+            "min-h-0 flex-1 overflow-y-auto overscroll-contain [@media(max-height:34rem)]:flex-none [@media(max-height:34rem)]:overflow-visible",
         )}
       >
         {isLoading && !stats ? (
           <GameStatsLoading />
-        ) : error ? (
+        ) : error && !stats ? (
           <div className="py-8 text-center">
             <p className="text-gray-400">Failed to load game stats</p>
             <Button
@@ -411,21 +418,9 @@ export function GameStatsDialog({
             )}
             {activeTab === "plays" &&
               (stats.drives && stats.drives.length > 0 ? (
-                <ExpandableDrives
-                  drives={stats.drives}
-                  homeTeamId={stats.homeTeamId}
-                  awayTeamId={stats.awayTeamId}
-                  homeColor={espnHomeTeam!.primaryColor}
-                  awayColor={espnAwayTeam!.primaryColor}
-                />
+                <ExpandableDrives drives={stats.drives} />
               ) : (
-                <ScoringPlays
-                  plays={stats.scoringPlays}
-                  homeTeamId={stats.homeTeamId}
-                  awayTeamId={stats.awayTeamId}
-                  homeColor={espnHomeTeam!.primaryColor}
-                  awayColor={espnAwayTeam!.primaryColor}
-                />
+                <ScoringPlays plays={stats.scoringPlays} />
               ))}
             {activeTab === "momentum" && (
               <MomentumTab
@@ -441,22 +436,6 @@ export function GameStatsDialog({
           <div className="py-8 text-center text-gray-400">No stats available</div>
         )}
       </div>
-
-      {/* Footer */}
-      <div className="border-t border-gray-700 px-4 py-3 md:px-6">
-        <div className="flex items-center justify-between text-[10px] text-gray-500">
-          <span>Data from ESPN</span>
-          {lastUpdated && (
-            <span>
-              Updated{" "}
-              {lastUpdated.toLocaleTimeString([], {
-                hour: "numeric",
-                minute: "2-digit",
-              })}
-            </span>
-          )}
-        </div>
-      </div>
     </div>
   );
 
@@ -465,7 +444,7 @@ export function GameStatsDialog({
       <section
         data-testid="game-stats-panel"
         aria-label={gameDetailsLabel}
-        className="relative overflow-hidden rounded-lg border border-white/10 bg-gray-900 text-white"
+        className="relative overflow-hidden rounded-lg border border-white/10 bg-zinc-900 text-white"
       >
         {content}
       </section>
@@ -477,7 +456,7 @@ export function GameStatsDialog({
       <DialogContent
         data-testid="game-stats-dialog"
         aria-describedby={undefined}
-        className="flex h-[90dvh] max-h-[90dvh] overflow-hidden border-gray-700 bg-gray-900 p-0 text-white sm:max-w-md md:max-w-lg lg:max-w-xl"
+        className="flex h-[90dvh] w-[calc(100%-1rem)] max-w-none max-h-[90dvh] overflow-hidden border-white/15 bg-zinc-900 p-0 text-white sm:max-w-lg md:max-w-xl lg:max-w-xl"
         showCloseButton={false}
       >
         <DialogTitle className="sr-only">{gameDetailsLabel}</DialogTitle>

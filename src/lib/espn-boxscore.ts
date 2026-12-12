@@ -203,6 +203,7 @@ interface ESPNCompetitionHeader {
     type: {
       state: "pre" | "in" | "post";
       completed: boolean;
+      description?: string;
     };
     period: number;
     displayClock: string;
@@ -250,19 +251,15 @@ interface ESPNLeaderEntry {
 }
 
 function parseTeamStats(team: ESPNBoxscoreTeam, league: FootballLeague): TeamGameStats {
-  const stats = team.statistics;
+  const stats = team.statistics ?? [];
   const getStat = (name: string): string => {
     const stat = stats.find((s) => s.name === name);
-    return stat?.displayValue || "0";
+    return stat?.displayValue || "";
   };
 
   // Parse yards (format: "XXX-YYY" for attempts-yards, or just "YYY")
   const parseYards = (value: string): number => {
-    if (value.includes("-")) {
-      const parts = value.split("-");
-      return Number.parseInt(parts[1], 10) || 0;
-    }
-    return Number.parseInt(value, 10) || 0;
+    return Number.parseInt(value.replace(/^\d+-/, ""), 10) || 0;
   };
 
   // Parse time of possession (format: "MM:SS")
@@ -361,11 +358,17 @@ function parseScoringPlays(
   }));
 }
 
-function parseDrives(drives: ESPNDrive[] | undefined, league: FootballLeague): Drive[] {
-  if (!drives || !Array.isArray(drives)) return [];
+function driveInProgress(drive: ESPNDrive) {
+  return (
+    !drive.isScore &&
+    [drive.result, drive.displayResult].every((value) => !value || /^in progress$/i.test(value))
+  );
+}
 
-  return drives.map((drive) => ({
-    id: drive.id || "",
+function parseDrives(drives: ESPNDrive[], league: FootballLeague, current?: ESPNDrive): Drive[] {
+  return drives.map((drive, index) => ({
+    id: drive.id || drive.plays?.[0]?.id || `drive-${index}`,
+    isCurrent: drive === current && driveInProgress(drive),
     teamId: drive.team?.id || "",
     teamAbbr: drive.team?.abbreviation
       ? league === "nfl"
@@ -375,8 +378,8 @@ function parseDrives(drives: ESPNDrive[] | undefined, league: FootballLeague): D
     teamLogo: drive.team?.logo || "",
     result: drive.displayResult || drive.result || "",
     description: drive.description || "",
-    startQuarter: drive.start?.period?.number || 0,
-    startClock: drive.start?.clock?.displayValue || "",
+    startQuarter: drive.start?.period?.number || drive.plays?.[0]?.period?.number || 0,
+    startClock: drive.start?.clock?.displayValue || drive.plays?.[0]?.clock?.displayValue || "",
     startYardLine: drive.start?.text || "",
     endYardLine: drive.end?.text || "",
     plays: parsePlays(drive.plays),
@@ -394,6 +397,7 @@ function parseFieldPosition(
 
   for (let index = currentDrive.plays.length - 1; index >= 0; index -= 1) {
     const play = currentDrive.plays[index];
+    if (play.scoringPlay) return null;
     const situation = play.end ?? play.start;
     const down = situation?.down;
     const distance = situation?.distance;
@@ -411,9 +415,6 @@ function parseFieldPosition(
       yardsToEndzone < 0 ||
       yardsToEndzone > 100
     ) {
-      // Do not carry a pre-score line of scrimmage across a field goal or
-      // touchdown while the feed waits for the ensuing kickoff.
-      if (play.scoringPlay) return null;
       continue;
     }
 
@@ -436,7 +437,7 @@ function parsePlays(plays: ESPNPlay[] | undefined): Play[] {
     text: play.text || "",
     quarter: play.period?.number || 0,
     clock: play.clock?.displayValue || "",
-    down: play.start?.down || null,
+    down: play.start?.down >= 1 && play.start.down <= 4 ? play.start.down : null,
     distance: play.start?.distance || null,
     yardLine: play.start?.yardLine?.toString() || "",
     yardsGained: play.statYardage || 0,
@@ -489,76 +490,46 @@ function buildPlayLookupMap(drives: ESPNDrive[] | undefined): Map<string, PlayIn
   return playMap;
 }
 
-/**
- * Estimate game progress based on array index
- * NFL regulation is 60 minutes (3600 seconds)
- */
-function estimateSecondsElapsed(index: number, total: number): number {
-  // Assume game is roughly 60 minutes of regulation
-  const totalGameSeconds = 60 * 60; // 3600 seconds
-  return Math.round((index / Math.max(total - 1, 1)) * totalGameSeconds);
-}
-
-/**
- * Estimate quarter and clock from seconds elapsed
- */
-function estimateQuarterAndClock(secondsElapsed: number): { quarter: number; clock: string } {
-  const quarterSeconds = 15 * 60; // 15 minutes per quarter
-  const quarter = Math.floor(secondsElapsed / quarterSeconds) + 1;
-  const secondsIntoQuarter = secondsElapsed % quarterSeconds;
-  const secondsRemaining = quarterSeconds - secondsIntoQuarter;
-  const minutes = Math.floor(secondsRemaining / 60);
-  const seconds = secondsRemaining % 60;
-  return {
-    quarter: Math.min(quarter, 4), // Cap at Q4 for estimation
-    clock: `${minutes}:${seconds.toString().padStart(2, "0")}`,
-  };
-}
-
 function parseWinProbability(
   winProbData: ESPNWinProbability[] | undefined,
   playLookup: Map<string, PlayInfo>,
+  elapsed: number,
 ): WinProbabilityPoint[] {
-  if (!winProbData || !Array.isArray(winProbData)) return [];
+  if (!Array.isArray(winProbData)) return [];
+  const points: WinProbabilityPoint[] = [];
+  let lastKnown = -1;
+  // Keep feed order. Interpolate only chart positions between known clocks.
+  // A missing play should never produce an invented quarter or game clock.
+  function fillGap(endIndex: number, end: number) {
+    const start = points[lastKnown]?.secondsElapsed ?? 0;
+    for (let i = lastKnown + 1; i < endIndex; i++) {
+      points[i].secondsElapsed = start + ((end - start) * (i - lastKnown)) / (endIndex - lastKnown);
+    }
+  }
 
-  const totalPoints = winProbData.length;
-
-  return winProbData
-    .filter((wp) => wp.playId && typeof wp.homeWinPercentage === "number")
-    .map((wp, index) => {
-      // Try to look up play info from drives data
-      const playInfo = playLookup.get(wp.playId);
-
-      let quarter: number;
-      let clock: string;
-      let playText: string;
-      let secondsElapsed: number;
-
-      if (playInfo) {
-        // Use actual play data
-        quarter = playInfo.quarter;
-        clock = playInfo.clock;
-        playText = playInfo.text;
-        secondsElapsed = clockToSecondsElapsed(quarter, clock);
-      } else {
-        // Estimate based on array position
-        secondsElapsed = estimateSecondsElapsed(index, totalPoints);
-        const estimated = estimateQuarterAndClock(secondsElapsed);
-        quarter = estimated.quarter;
-        clock = estimated.clock;
-        playText = "";
-      }
-
-      return {
-        playId: wp.playId,
-        homeWinPercentage: wp.homeWinPercentage * 100, // Convert 0-1 to 0-100
-        quarter,
-        clock,
-        playText,
-        secondsElapsed,
-      };
-    })
-    .sort((a, b) => a.secondsElapsed - b.secondsElapsed);
+  for (const wp of winProbData) {
+    if (!wp.playId || !Number.isFinite(wp.homeWinPercentage)) continue;
+    const play = playLookup.get(wp.playId);
+    const time = play ? clockToSecondsElapsed(play.quarter, play.clock) : 0;
+    if (play) {
+      fillGap(points.length, time);
+      lastKnown = points.length;
+    }
+    points.push({
+      playId: wp.playId,
+      homeWinPercentage: wp.homeWinPercentage * 100,
+      quarter: play?.quarter ?? 0,
+      clock: play?.clock ?? "",
+      playText: play?.text ?? "",
+      secondsElapsed: time,
+    });
+  }
+  if (lastKnown < points.length - 1) {
+    const end = Math.max(elapsed, points[lastKnown]?.secondsElapsed ?? 0);
+    fillGap(points.length - 1, end);
+    points[points.length - 1].secondsElapsed = end;
+  }
+  return points;
 }
 
 function identifyKeyMoments(
@@ -589,17 +560,20 @@ function identifyKeyMoments(
     }
   }
 
-  // Sort by swing magnitude (biggest swings first)
-  return keyMoments.sort((a, b) => b.swing - a.swing);
+  return keyMoments.reverse();
 }
 
 function parseMomentumData(
   winProbData: ESPNWinProbability[] | undefined,
   drives: ESPNDrive[] | undefined,
+  status: ESPNCompetitionHeader["status"],
 ): MomentumData | null {
   // Build play lookup map from drives to get quarter/clock info
   const playLookup = buildPlayLookupMap(drives);
-  const winProbability = parseWinProbability(winProbData, playLookup);
+  const elapsed = status.period
+    ? clockToSecondsElapsed(status.period, status.displayClock || "0:00")
+    : 0;
+  const winProbability = parseWinProbability(winProbData, playLookup, elapsed);
 
   if (winProbability.length === 0) return null;
 
@@ -666,6 +640,21 @@ export async function fetchGameBoxscore(
     fumbles: 0,
   };
 
+  // The summary can repeat the latest drive in both feeds. Keep its newest
+  // plays for the play list and the probability chart's clock lookup.
+  const current = competition.status.type.state === "in" ? data.drives?.current : undefined;
+  const drives = [...(data.drives?.previous ?? [])];
+  if (current?.plays?.length) {
+    const firstPlay = current.plays[0].id;
+    const index = drives.findIndex(
+      (drive) =>
+        (current.id && drive.id === current.id) ||
+        (firstPlay && drive.plays?.[0]?.id === firstPlay),
+    );
+    if (index < 0) drives.push(current);
+    else drives[index] = current;
+  }
+
   return {
     eventId,
     historicalContext: league === "nfl" ? espnHistoryContext(data, eventId, Date.now()) : null,
@@ -677,6 +666,8 @@ export async function fetchGameBoxscore(
     isInProgress: competition.status.type.state === "in",
     quarter: competition.status.period || null,
     timeRemaining: competition.status.displayClock || null,
+    isHalftime: /halftime/i.test(competition.status.type.description ?? ""),
+    isEndOfQuarter: /end of/i.test(competition.status.type.description ?? ""),
     teamStats: {
       home: homeBoxscore
         ? parseTeamStats(homeBoxscore, league)
@@ -690,14 +681,11 @@ export async function fetchGameBoxscore(
       away: parsePlayerLeaders(data.leaders, awayCompetitor.team.abbreviation, league),
     },
     scoringPlays: parseScoringPlays(data.scoringPlays, league),
-    drives: parseDrives(data.drives?.previous, league),
-    lastPlay:
-      data.drives?.current?.plays?.[data.drives.current.plays.length - 1]?.text ||
-      data.drives?.current?.description ||
-      null,
-    fieldPosition: parseFieldPosition(data.drives?.current, league),
+    drives: parseDrives(drives, league, current),
+    lastPlay: current?.plays?.at(-1)?.text || current?.description || null,
+    fieldPosition: current && driveInProgress(current) ? parseFieldPosition(current, league) : null,
     fetchedAt: Date.now(),
-    momentum: parseMomentumData(data.winprobability, data.drives?.previous),
+    momentum: parseMomentumData(data.winprobability, drives, competition.status),
   };
 }
 

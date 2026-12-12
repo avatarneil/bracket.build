@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { AlertCircle, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useGameDialog } from "@/contexts/GameDialogContext";
+import { scheduleGameToLiveInfo } from "@/lib/schedule-game";
 import { cn } from "@/lib/utils";
 import type { SeasonSchedule } from "@/types";
 import { ScheduleGameRow } from "./ScheduleGameRow";
@@ -63,7 +64,7 @@ export function SeasonScheduleView({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { selectedGame } = useGameDialog();
+  const { selectedGame, openGameDialog } = useGameDialog();
   const listRef = useRef<HTMLUListElement>(null);
   const previousSelectedRowRef = useRef<Element | null>(null);
   const selectedGameId = selectedGame?.matchup.id;
@@ -134,6 +135,7 @@ export function SeasonScheduleView({
 
   if (!schedule) return null;
 
+  const liveGames = schedule.games.filter((game) => game.isInProgress);
   const weekIndex = schedule.weeks.findIndex((week) => week.number === schedule.week);
   const selectedWeek = schedule.weeks[weekIndex];
   const previousWeek = weekIndex > 0 ? schedule.weeks[weekIndex - 1] : null;
@@ -178,6 +180,15 @@ export function SeasonScheduleView({
           </select>
         </div>
 
+        {!isSidebar && liveGames.length > 0 && (
+          <button
+            type="button"
+            onClick={() => openGameDialog(scheduleGameToLiveInfo(liveGames[0]))}
+            className="flex min-h-11 shrink-0 touch-manipulation items-center gap-1 px-1 text-sm font-semibold text-amber-300 hover:text-amber-100 focus-visible:outline-2 focus-visible:outline-white"
+          >
+            {liveGames.length} live <ChevronRight aria-hidden="true" className="size-4" />
+          </button>
+        )}
         <button
           type="button"
           onClick={() => previousWeek && onSelectWeek(previousWeek.number)}
@@ -210,13 +221,26 @@ export function SeasonScheduleView({
           {selectedWeek && <span aria-hidden="true">· </span>}
           {schedule.games.length.toLocaleString()} {schedule.games.length === 1 ? "game" : "games"}
         </p>
-        {!isSidebar &&
-          !schedule.games.some((game) => game.isInProgress) &&
-          schedule.games.length > 0 && (
-            <p className="ml-auto hidden dashboard:block">No games are live</p>
-          )}
+        {!isSidebar && !liveGames.length && schedule.games.length > 0 && (
+          <p className="ml-auto hidden dashboard:block">No games are live</p>
+        )}
       </div>
 
+      {error && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-2 text-sm text-amber-200"
+        >
+          Schedule update failed.
+          <button
+            type="button"
+            onClick={onRetry}
+            className="min-h-11 touch-manipulation underline hover:text-white"
+          >
+            Retry
+          </button>
+        </div>
+      )}
       {pageCount > 1 && (
         <nav
           aria-label="Schedule games pages"

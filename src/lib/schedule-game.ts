@@ -22,6 +22,7 @@ const AFC_TEAMS = new Set([
 function toSeededTeam(team: ScheduleGame["homeTeam"]): SeededTeam {
   return {
     id: team.id,
+    abbreviation: team.abbreviation,
     name: team.name,
     city: team.location,
     conference: AFC_TEAMS.has(team.id) ? "AFC" : "NFC",
