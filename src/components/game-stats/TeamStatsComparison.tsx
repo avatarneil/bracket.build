@@ -17,7 +17,7 @@ export function TeamStatsComparison({
   homeColor,
 }: TeamStatsComparisonProps) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5 sm:space-y-4">
       <StatBar
         label="Total Yards"
         awayValue={awayStats.totalYards}
@@ -60,7 +60,7 @@ export function TeamStatsComparison({
       />
 
       <StatBar
-        label="Time of Poss."
+        label="Possession"
         awayValue={awayStats.timeOfPossession}
         homeValue={homeStats.timeOfPossession}
         awayColor={awayColor}
@@ -78,7 +78,7 @@ export function TeamStatsComparison({
       />
 
       <StatBar
-        label="Penalties"
+        label="Penalties – Yards"
         awayValue={`${awayStats.penalties}-${awayStats.penaltyYards}`}
         homeValue={`${homeStats.penalties}-${homeStats.penaltyYards}`}
         awayColor={awayColor}

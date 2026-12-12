@@ -111,7 +111,8 @@ jobs:
 
   e2e:
     name: E2E Tests (${{ matrix.browser }}, shard ${{ matrix.shard }})
-    runs-on: ubuntu-latest
+    # Playwright 1.57 has no browser builds for Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     env:
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
       CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}

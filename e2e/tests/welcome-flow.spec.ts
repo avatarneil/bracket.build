@@ -36,6 +36,12 @@ test.describe("Welcome Dialog Flow", () => {
 
     await expect(page.getByRole("dialog")).not.toBeVisible();
     await expect(page.locator('[data-testid="bracket"]')).toBeVisible();
+
+    await page.getByRole("button", { name: "Add name…" }).click();
+    await page.getByLabel("Your name", { exact: true }).fill("Sam");
+    await page.getByRole("button", { name: "Start building" }).click();
+    await expect(page.getByRole("heading", { name: "Sam's Bracket" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Reset", exact: true })).toBeVisible();
   });
 
   test("persists user name in localStorage", async ({ page }) => {

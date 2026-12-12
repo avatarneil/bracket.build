@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import type { FieldPosition, SeededTeam } from "@/types";
 import { cn } from "@/lib/utils";
 
@@ -10,9 +11,8 @@ interface LiveFieldPositionProps {
   status?: "ready" | "loading" | "unavailable";
 }
 
-function formatDown(down: number, distance: number, yardsToEndzone: number) {
-  const ordinal = down === 1 ? "1st" : down === 2 ? "2nd" : down === 3 ? "3rd" : "4th";
-  return `${ordinal} & ${distance >= yardsToEndzone ? "Goal" : distance}`;
+function teamLabel(team: SeededTeam) {
+  return team.abbreviation || (team.id.startsWith("cfb-") ? team.city : team.id);
 }
 
 export function LiveFieldPosition({
@@ -23,159 +23,148 @@ export function LiveFieldPosition({
   layout = "panel",
   status = "ready",
 }: LiveFieldPositionProps) {
-  const possessionTeam = fieldPosition
-    ? [homeTeam, awayTeam].find((team) => team.id === fieldPosition.possessionTeamId)
-    : null;
-  const possessionName = fieldPosition
-    ? (possessionTeam?.name ?? fieldPosition.possessionTeamId)
-    : null;
-  const possessionId = fieldPosition
-    ? (possessionTeam?.id ?? fieldPosition.possessionTeamId)
-    : null;
-  const lineOfScrimmage = fieldPosition
-    ? Math.max(0, Math.min(100, 100 - fieldPosition.yardsToEndzone))
-    : null;
-  const firstDownLine =
-    fieldPosition && lineOfScrimmage !== null
-      ? Math.min(100, lineOfScrimmage + fieldPosition.distance)
-      : null;
-  const downAndDistance = fieldPosition
-    ? formatDown(fieldPosition.down, fieldPosition.distance, fieldPosition.yardsToEndzone)
-    : null;
-  const emptyStateMessage =
+  const offense = [awayTeam, homeTeam].find((team) => team.id === fieldPosition?.possessionTeamId);
+  const defense = offense === awayTeam ? homeTeam : awayTeam;
+  const remaining = fieldPosition?.yardsToEndzone ?? 0;
+  const ball = 100 - remaining;
+  const goal = fieldPosition && fieldPosition.distance >= remaining;
+  const target = Math.min(100, ball + (fieldPosition?.distance ?? 0));
+  const spot =
+    ball === 50
+      ? "Midfield"
+      : `${offense ? teamLabel(ball < 50 ? offense : defense) : ball < 50 ? "Own" : "Opp"} ${Math.min(ball, remaining)}`;
+  const down =
+    fieldPosition &&
+    `${["", "1st", "2nd", "3rd", "4th"][fieldPosition.down]} & ${goal ? "Goal" : fieldPosition.distance}`;
+  const empty =
     status === "loading"
       ? "Loading field position…"
       : status === "unavailable"
-        ? "Field position is temporarily unavailable"
-        : "Between drives · awaiting the next line of scrimmage";
-  const fieldMessage =
-    status === "loading"
-      ? "Loading field position…"
-      : status === "unavailable"
-        ? "Field position is temporarily unavailable"
-        : "Field position will update on the next drive";
+        ? "Field position unavailable"
+        : "Between drives";
 
   return (
     <section
       data-testid="live-field-position"
+      aria-label="Field position"
       className={cn(
-        "border-b border-gray-700 px-4 py-4 md:px-6",
-        layout === "mobile" && "flex h-[30dvh] min-h-[200px] max-h-[270px] flex-col",
+        "flex shrink-0 flex-col gap-2 px-3 pb-3 sm:px-5",
+        layout === "mobile" && "h-[27dvh] min-h-40 max-h-60",
       )}
     >
-      <div
-        className={cn(
-          "mb-3 flex flex-wrap items-baseline justify-between gap-2",
-          layout === "mobile" && "mb-2 shrink-0",
+      <div className="flex min-w-0 items-center justify-between gap-2 text-sm font-semibold tabular-nums">
+        {fieldPosition ? (
+          <>
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate text-zinc-300">{offense?.name ?? "Possession"}</span>
+              <ArrowRight aria-hidden="true" className="size-3.5 shrink-0 text-zinc-400" />
+              <span className="shrink-0">{down}</span>
+            </div>
+            <span className="shrink-0 text-xs text-zinc-300">
+              {remaining <= 20 && <span className="mr-2 text-red-300">Red zone</span>}
+              {spot}
+            </span>
+          </>
+        ) : (
+          <span className="text-zinc-300">{empty}</span>
         )}
-      >
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-gray-400">
-            On the field
-          </p>
-          {fieldPosition ? (
-            <p className="mt-1 text-sm font-semibold text-white">
-              {possessionName} · {downAndDistance}
-            </p>
-          ) : (
-            <p className="mt-1 line-clamp-1 text-sm font-semibold text-gray-300">
-              {emptyStateMessage}
-            </p>
-          )}
-        </div>
-        <div
-          className={cn(
-            "flex items-center gap-4 text-[11px] font-medium text-gray-300",
-            layout === "mobile" && "gap-3 text-[10px]",
-          )}
-        >
-          <span
-            className="inline-flex items-center gap-1.5"
-            aria-label="White line: line of scrimmage"
-          >
-            <span className="h-3 w-0.5 bg-white" aria-hidden="true" />
-            {layout === "mobile" ? (
-              <>
-                <span className="sm:hidden">LOS</span>
-                <span className="hidden sm:inline">Line of scrimmage</span>
-              </>
-            ) : (
-              "Line of scrimmage"
-            )}
-          </span>
-          <span className="inline-flex items-center gap-1.5" aria-label="Yellow line: first down">
-            <span className="h-3 w-0.5 bg-yellow-300" aria-hidden="true" />
-            <span>{layout === "mobile" ? "1st down" : "First down"}</span>
-          </span>
-        </div>
       </div>
 
       <div
         role="img"
         aria-label={
           fieldPosition
-            ? `${possessionName} has the ball, ${downAndDistance}, ${fieldPosition.yardsToEndzone} yards from the end zone. The line of scrimmage is at the ${lineOfScrimmage} yard line and the first-down line is at the ${firstDownLine} yard line.`
-            : fieldMessage
+            ? `${offense?.name ?? "Offense"} moving right, ${down} at ${spot}, ${remaining} yards from the end zone. White marks the line of scrimmage. Yellow marks the ${goal ? "goal line" : "first down"}.`
+            : empty
         }
         className={cn(
-          "relative overflow-hidden rounded-xl border-2 border-white/70 bg-[#176b3a] shadow-[inset_0_0_30px_rgba(0,0,0,0.28)]",
-          layout === "mobile" ? "min-h-0 flex-1" : "h-32",
+          "relative overflow-hidden rounded-md border border-white/25 bg-[#113b2e]",
+          layout === "mobile" ? "min-h-0 flex-1" : "h-36",
         )}
       >
-        <div className="absolute inset-y-0 left-0 w-[7%] border-r-2 border-white/70 bg-[#124f2e]" />
-        <div className="absolute inset-y-0 right-0 w-[7%] border-l-2 border-white/70 bg-[#124f2e]" />
-        {Array.from({ length: 9 }, (_, index) => (index + 1) * 10).map((yardLine) => (
-          <div
-            key={yardLine}
-            className="absolute inset-y-0 border-l border-white/30"
-            style={{ left: `${yardLine}%` }}
-          >
-            <span className="absolute left-1 top-2 font-mono text-[9px] text-white/60 tabular-nums">
-              {yardLine <= 50 ? yardLine : 100 - yardLine}
-            </span>
-          </div>
-        ))}
-        <div className="absolute inset-x-0 top-1/2 border-t border-dashed border-white/25" />
-
-        {fieldPosition && lineOfScrimmage !== null && firstDownLine !== null && (
-          <>
+        {/* Ten yards for each end zone, with all markers relative to the playable 100. */}
+        <div className="absolute inset-y-0 inset-x-[8.3333%] border-x-2 border-white/80 bg-[#18513d]">
+          {Array.from({ length: 19 }, (_, i) => (i + 1) * 5).map((yard) => (
             <div
-              className="absolute inset-y-0 z-10 w-0.5 -translate-x-1/2 bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]"
-              style={{ left: `${lineOfScrimmage}%` }}
+              key={yard}
+              style={{ left: `${yard}%` }}
+              className={cn(
+                "absolute inset-y-0 border-l",
+                yard % 10 ? "border-white/15" : "border-white/40",
+              )}
             >
-              <span className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-white">
-                Ball
-              </span>
+              {yard % 10 === 0 && (
+                <div className="absolute inset-y-1 flex -translate-x-1/2 flex-col justify-between text-[10px] font-semibold tabular-nums text-white/85 sm:text-xs">
+                  <span className="rotate-180 bg-[#18513d]">{Math.min(yard, 100 - yard)}</span>
+                  <span className="bg-[#18513d]">{Math.min(yard, 100 - yard)}</span>
+                </div>
+              )}
             </div>
+          ))}
+          {[40, 60].map((top) => (
             <div
-              className="absolute inset-y-0 z-10 w-0.5 -translate-x-1/2 bg-yellow-300 shadow-[0_0_8px_rgba(253,224,71,0.8)]"
-              style={{ left: `${firstDownLine}%` }}
+              key={top}
+              className="absolute inset-x-0 h-1 -translate-y-1/2"
+              style={{
+                top: `${top}%`,
+                backgroundImage:
+                  "repeating-linear-gradient(to right, #ffffff6b 0 1px, transparent 1px 1%)",
+              }}
             />
-
-            <div
-              className="absolute top-1/2 z-20 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-white bg-gray-950 text-[9px] font-black text-white shadow-lg"
-              style={{ left: `${lineOfScrimmage}%` }}
-              aria-hidden="true"
+          ))}
+          {fieldPosition && (
+            <>
+              <div
+                className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-amber-300"
+                style={{ left: `${target}%` }}
+              />
+              <div
+                className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white"
+                style={{ left: `${ball}%` }}
+              >
+                <svg
+                  viewBox="0 0 28 18"
+                  aria-hidden="true"
+                  className="absolute left-1/2 top-1/2 w-6 -translate-x-1/2 -translate-y-1/2 -rotate-[25deg] drop-shadow-md"
+                >
+                  <path
+                    d="M1 9Q14 -7 27 9Q14 25 1 9Z"
+                    fill="#813d21"
+                    stroke="white"
+                    strokeWidth="1.8"
+                  />
+                  <path d="M8 9h12m-9-2v4m3-4v4m3-4v4" stroke="white" strokeWidth="1.4" />
+                </svg>
+              </div>
+            </>
+          )}
+        </div>
+        {offense &&
+          [offense, defense].map((team, i) => (
+            <span
+              key={team.id}
+              className={cn(
+                "absolute inset-y-0 flex w-1/12 items-center justify-center text-xs font-bold tracking-widest text-white/85",
+                i ? "right-0" : "left-0 rotate-180",
+              )}
             >
-              {possessionId}
-            </div>
-          </>
-        )}
-
+              <span className="truncate [writing-mode:vertical-rl]">{teamLabel(team)}</span>
+            </span>
+          ))}
         {!fieldPosition && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/10 px-6 text-center text-xs font-semibold text-white/75">
-            {fieldMessage}
+          <div className="absolute inset-0 grid place-items-center bg-black/50 px-6 text-center text-xs font-medium text-white">
+            {status === "ready" ? "Field position will update on the next drive" : null}
           </div>
         )}
       </div>
-
       {lastPlay && (
         <p
           className={cn(
-            "mt-3 text-xs leading-5 text-gray-400",
-            layout === "mobile" ? "line-clamp-1 shrink-0" : "line-clamp-2",
+            "text-xs leading-4 text-zinc-300",
+            layout === "mobile" ? "line-clamp-2 shrink-0" : "text-sm leading-5",
           )}
         >
+          <span className="font-semibold text-white">Last play </span>
           {lastPlay}
         </p>
       )}

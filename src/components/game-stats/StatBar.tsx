@@ -1,6 +1,6 @@
 "use client";
 
-import { cn } from "@/lib/utils";
+import { cn, getContrastSafeColor } from "@/lib/utils";
 
 interface StatBarProps {
   label: string;
@@ -41,66 +41,29 @@ export function StatBar({
 
   const awayNum = parseValue(awayValue);
   const homeNum = parseValue(homeValue);
-  const total = awayNum + homeNum;
-
-  // Calculate percentages for the bar
-  const awayPercent = total > 0 ? (awayNum / total) * 100 : 50;
-  const homePercent = total > 0 ? (homeNum / total) * 100 : 50;
-
-  // Determine which side is "winning" this stat
-  const awayWinning = reversed ? awayNum < homeNum : awayNum > homeNum;
-  const homeWinning = reversed ? homeNum < awayNum : homeNum > awayNum;
-  const isTied = awayNum === homeNum;
-
+  const scale = format === "efficiency" ? 100 : Math.max(awayNum, homeNum, 1);
+  const leading = (a: number, b: number) => (reversed ? a < b : a > b);
   return (
     <div className="space-y-1.5">
-      {/* Label and values */}
-      <div className="flex items-center justify-between text-xs">
-        <span
-          className={cn(
-            "font-mono tabular-nums",
-            awayWinning && !isTied ? "font-bold text-white" : "text-gray-400",
-          )}
-        >
-          {awayValue}
-        </span>
-        <span className="text-[10px] font-medium uppercase tracking-wider text-gray-500">
-          {label}
-        </span>
-        <span
-          className={cn(
-            "font-mono tabular-nums",
-            homeWinning && !isTied ? "font-bold text-white" : "text-gray-400",
-          )}
-        >
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1 text-sm tabular-nums text-zinc-300">
+        <div className={cn(leading(awayNum, homeNum) && "font-bold text-white")}>{awayValue}</div>
+        <span className="text-center text-xs font-medium sm:text-sm">{label}</span>
+        <div className={cn("text-right", leading(homeNum, awayNum) && "font-bold text-white")}>
           {homeValue}
-        </span>
+        </div>
       </div>
-
-      {/* Bar visualization */}
-      <div className="flex h-2 overflow-hidden rounded-full bg-gray-800">
-        {/* Away team bar (left side) */}
-        <div
-          className={cn(
-            "transition-all duration-500 ease-out",
-            isTied ? "opacity-60" : awayWinning ? "opacity-100" : "opacity-40",
-          )}
-          style={{
-            width: `${awayPercent}%`,
-            backgroundColor: awayColor,
-          }}
-        />
-        {/* Home team bar (right side) */}
-        <div
-          className={cn(
-            "transition-all duration-500 ease-out",
-            isTied ? "opacity-60" : homeWinning ? "opacity-100" : "opacity-40",
-          )}
-          style={{
-            width: `${homePercent}%`,
-            backgroundColor: homeColor,
-          }}
-        />
+      <div aria-hidden="true" className="grid grid-cols-2 gap-1">
+        {[awayNum, homeNum].map((value, i) => (
+          <div key={i} className="h-1.5 overflow-hidden rounded-sm bg-white/10">
+            <div
+              className={cn("h-full", !i && "ml-auto")}
+              style={{
+                width: `${(Math.max(0, value) / scale) * 100}%`,
+                backgroundColor: getContrastSafeColor(i ? homeColor : awayColor),
+              }}
+            />
+          </div>
+        ))}
       </div>
     </div>
   );

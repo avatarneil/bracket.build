@@ -24,9 +24,6 @@ export function MomentumTab({
     return (
       <div className="py-8 text-center">
         <p className="text-gray-400">Win probability data not available for this game</p>
-        <p className="mt-1 text-xs text-gray-500">
-          Data typically becomes available once the game starts
-        </p>
       </div>
     );
   }
@@ -46,11 +43,10 @@ export function MomentumTab({
 
       {/* Win Probability Chart */}
       <div>
-        <h4 className="mb-3 text-sm font-medium text-gray-400">Win Probability Over Time</h4>
+        <h3 className="mb-1 text-sm font-semibold">Win Probability Over Time</h3>
         <WinProbabilityChart
           data={momentum.winProbability}
           homeColor={homeColor}
-          awayColor={awayColor}
           homeTeamName={homeTeamName}
           awayTeamName={awayTeamName}
         />
@@ -59,8 +55,6 @@ export function MomentumTab({
       {/* Key Moments Timeline */}
       <KeyMomentsTimeline
         moments={momentum.keyMoments}
-        homeColor={homeColor}
-        awayColor={awayColor}
         homeTeamName={homeTeamName}
         awayTeamName={awayTeamName}
       />

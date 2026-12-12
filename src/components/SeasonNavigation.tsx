@@ -1,6 +1,5 @@
 "use client";
 
-import { CalendarDays, Trophy } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SeasonPhase } from "@/types";
 
@@ -16,11 +15,10 @@ const PHASES: Array<{
   id: SeasonPhase;
   label: string;
   shortLabel: string;
-  icon: typeof CalendarDays;
 }> = [
-  { id: "preseason", label: "Preseason", shortLabel: "Pre", icon: CalendarDays },
-  { id: "regular", label: "Regular season", shortLabel: "Regular", icon: CalendarDays },
-  { id: "postseason", label: "Postseason", shortLabel: "Playoffs", icon: Trophy },
+  { id: "preseason", label: "Preseason", shortLabel: "Pre" },
+  { id: "regular", label: "Regular season", shortLabel: "Regular" },
+  { id: "postseason", label: "Postseason", shortLabel: "Playoffs" },
 ];
 
 export function SeasonNavigation({
@@ -33,17 +31,17 @@ export function SeasonNavigation({
   return (
     <nav
       aria-label={league === "nfl" ? "NFL season" : "College football season"}
-      className="@container min-w-52 flex-1"
+      className="@container min-w-0 max-w-md flex-1"
     >
       <div
         className={cn(
-          "grid rounded-xl bg-gray-900 p-1",
+          "grid rounded-lg bg-zinc-900 p-0.5",
           league === "nfl" ? "grid-cols-3" : "grid-cols-2",
         )}
         data-testid="season-navigation"
       >
         {PHASES.filter((phase) => league === "nfl" || phase.id !== "preseason").map(
-          ({ id, label, shortLabel, icon: Icon }) => {
+          ({ id, label, shortLabel }) => {
             const isSelected = selectedPhase === id;
             const isCurrent = currentPhase === id;
             const isAvailable = phaseAvailability[id];
@@ -57,28 +55,23 @@ export function SeasonNavigation({
                 aria-describedby={
                   id === "postseason" && !isAvailable ? "postseason-status" : undefined
                 }
-                aria-label={`${label}${isCurrent ? ", current season phase" : ""}${!isAvailable ? ", unavailable" : ""}`}
+                aria-label={`${label}${id === "postseason" ? (league === "nfl" ? ", Playoffs" : ", Bowls / CFP") : ""}${isCurrent ? ", current season phase" : ""}${!isAvailable ? ", unavailable" : ""}`}
                 aria-current={isSelected ? "page" : undefined}
                 className={cn(
-                  "relative flex min-h-11 touch-manipulation items-center justify-center gap-2 rounded-lg px-2 py-2 text-sm font-semibold transition-[background-color,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black",
+                  "min-h-11 touch-manipulation rounded-md text-xs font-medium focus-visible:outline-2 focus-visible:outline-white @min-[14rem]:text-sm",
                   isSelected
-                    ? "bg-white text-black"
-                    : "text-gray-400 hover:bg-gray-800 hover:text-white disabled:cursor-not-allowed disabled:text-gray-600 disabled:hover:bg-transparent",
+                    ? "bg-zinc-700 font-semibold text-white"
+                    : "text-zinc-400 enabled:hover:text-white disabled:cursor-not-allowed disabled:text-zinc-500",
                 )}
               >
-                <Icon className="hidden h-4 w-4 @min-md:block" aria-hidden="true" />
-                <span className="@min-md:hidden">
+                <span className="@min-[22rem]:hidden">
                   {league === "college-football" && id === "postseason"
                     ? "Bowls / CFP"
                     : shortLabel}
                 </span>
-                <span className="hidden @min-md:inline">{label}</span>
-                {isCurrent && !isSelected && (
-                  <span
-                    className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-green-400"
-                    aria-hidden="true"
-                  />
-                )}
+                <span className="hidden @min-[22rem]:inline">
+                  {league === "college-football" && id === "postseason" ? "Bowls / CFP" : label}
+                </span>
               </button>
             );
           },

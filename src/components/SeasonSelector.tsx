@@ -21,7 +21,7 @@ export function SeasonSelector({ seasonYear, availableSeasons, onSelect }: Seaso
         name="season"
         value={seasonYear}
         onChange={(event) => onSelect(Number.parseInt(event.target.value, 10))}
-        className="min-h-11 touch-manipulation rounded-lg border border-gray-700 bg-gray-900 px-2 text-base font-semibold tabular-nums text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+        className="min-h-11 touch-manipulation rounded-md bg-black text-base font-semibold tabular-nums text-zinc-200 hover:text-white focus-visible:outline-2 focus-visible:outline-white"
       >
         {availableSeasons.map((year) => (
           <option key={year} value={year}>

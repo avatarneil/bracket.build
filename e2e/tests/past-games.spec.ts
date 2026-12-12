@@ -19,6 +19,8 @@ const finalStats = {
 };
 const historicalUrl = "/?phase=regular&season=2025&week=1";
 
+test.use({ timezoneId: "America/New_York", locale: "en-US" });
+
 test.beforeEach(async ({ page, seedUser: _seedUser, mockEspnApi: _mockEspnApi }) => {
   await page.route("**/api/schedule**", (route) =>
     route.fulfill({
@@ -93,6 +95,39 @@ for (const viewport of [
     await expect(page).toHaveURL(historicalUrl);
   });
 }
+
+test("groups games by local day and restores the full schedule after closing stats", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route("**/api/schedule**", (route) =>
+    route.fulfill({
+      json: {
+        ...mockRegularSchedule,
+        seasonYear: 2025,
+        games: [
+          finalGame,
+          upcomingGame,
+          { ...upcomingGame, id: "later", date: "2026-09-10T18:00:00Z" },
+        ],
+      },
+    }),
+  );
+  await page.goto(historicalUrl);
+  const first = page.getByTestId(`schedule-game-${finalGame.id}`);
+  const second = page.getByTestId(`schedule-game-${upcomingGame.id}`);
+  await expect(page.getByRole("heading", { level: 3 })).toHaveText([
+    "Wednesday, Sep 9",
+    "Thursday, Sep 10",
+  ]);
+  await expect(page.getByTestId("live-details-column")).toHaveCount(0);
+  expect((await second.boundingBox())!.x).toBeGreaterThan((await first.boundingBox())!.x);
+  await first.getByRole("button").press("Enter");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByTestId("live-details-column")).toHaveCount(0);
+  await expect(first.getByRole("button")).toBeFocused();
+  expect((await second.boundingBox())!.x).toBeGreaterThan((await first.boundingBox())!.x);
+});
 
 test("does not poll a final game and allows retry after a failed load", async ({ page }) => {
   await page.clock.install();

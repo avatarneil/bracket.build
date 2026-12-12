@@ -71,6 +71,7 @@ export function useSeasonSchedule() {
 
   const hasLiveGames = schedule?.games.some((game) => game.isInProgress) ?? false;
   useEffect(() => {
+    if (isLoading) return;
     const refreshIfVisible = () => {
       if (document.visibilityState === "visible") void loadSchedule();
     };
@@ -80,7 +81,7 @@ export function useSeasonSchedule() {
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", refreshIfVisible);
     };
-  }, [loadSchedule, hasLiveGames]);
+  }, [loadSchedule, hasLiveGames, isLoading]);
 
   const updateSelection = useCallback(
     (phase: SeasonPhase, seasonYear: number, week?: number) => {

@@ -72,6 +72,7 @@ export interface LiveGameInfo {
 
 export interface Team {
   id: string;
+  abbreviation?: string;
   name: string;
   city: string;
   conference: Conference;
@@ -195,6 +196,8 @@ export interface GameBoxscore {
   isInProgress: boolean;
   quarter: number | null;
   timeRemaining: string | null;
+  isHalftime?: boolean;
+  isEndOfQuarter?: boolean;
   teamStats: {
     home: TeamGameStats;
     away: TeamGameStats;
@@ -264,6 +267,7 @@ export interface ScoringPlay {
 // Drive types for expandable play-by-play
 export interface Drive {
   id: string;
+  isCurrent?: boolean;
   teamId: string;
   teamAbbr: string;
   teamLogo: string;

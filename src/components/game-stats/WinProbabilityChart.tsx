@@ -11,56 +11,14 @@ import {
 } from "recharts";
 import type { WinProbabilityPoint } from "@/types";
 
-/**
- * Ensure a color has sufficient brightness for visibility on dark backgrounds.
- * Lightens colors that are too dark.
- */
-function ensureVisibleColor(hexColor: string): string {
-  // Parse hex color
-  const hex = hexColor.replace("#", "");
-  const r = Number.parseInt(hex.substring(0, 2), 16);
-  const g = Number.parseInt(hex.substring(2, 4), 16);
-  const b = Number.parseInt(hex.substring(4, 6), 16);
-
-  // Calculate relative luminance (perceived brightness)
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-
-  // If too dark, lighten the color
-  if (luminance < 0.3) {
-    const factor = 0.4 / Math.max(luminance, 0.05); // Boost to ~40% luminance
-    const newR = Math.min(255, Math.round(r * factor));
-    const newG = Math.min(255, Math.round(g * factor));
-    const newB = Math.min(255, Math.round(b * factor));
-    return `#${newR.toString(16).padStart(2, "0")}${newG.toString(16).padStart(2, "0")}${newB.toString(16).padStart(2, "0")}`;
-  }
-
-  return hexColor;
-}
+import { gamePeriod } from "@/lib/game-period";
+import { getContrastSafeColor } from "@/lib/utils";
 
 interface WinProbabilityChartProps {
   data: WinProbabilityPoint[];
   homeColor: string;
-  awayColor: string;
   homeTeamName: string;
   awayTeamName: string;
-}
-
-// Quarter markers in seconds elapsed
-const QUARTER_MARKERS = [
-  { seconds: 0, label: "Q1" },
-  { seconds: 15 * 60, label: "Q2" },
-  { seconds: 30 * 60, label: "Q3" },
-  { seconds: 45 * 60, label: "Q4" },
-  { seconds: 60 * 60, label: "OT" },
-];
-
-function formatQuarterTick(seconds: number): string {
-  if (seconds === 0) return "Q1";
-  if (seconds === 15 * 60) return "Q2";
-  if (seconds === 30 * 60) return "Q3";
-  if (seconds === 45 * 60) return "Q4";
-  if (seconds >= 60 * 60) return "OT";
-  return "";
 }
 
 interface CustomTooltipProps {
@@ -80,12 +38,12 @@ function CustomTooltip({ active, payload, homeTeamName, awayTeamName }: CustomTo
   const awayWin = 100 - homeWin;
 
   return (
-    <div className="max-w-xs rounded-lg border border-gray-700 bg-gray-800 p-3 shadow-lg">
+    <div className="w-52 rounded-md border border-white/20 bg-zinc-900 p-3 shadow-lg">
       <div className="mb-2 text-xs text-gray-400">
-        Q{data.quarter} {data.clock}
+        {gamePeriod(data.quarter)} {data.clock}
       </div>
       {data.playText && (
-        <p className="mb-2 text-xs leading-relaxed text-gray-300">{data.playText}</p>
+        <p className="mb-2 line-clamp-3 text-xs leading-relaxed text-zinc-300">{data.playText}</p>
       )}
       <div className="space-y-1 text-sm">
         <div className="flex justify-between">
@@ -101,152 +59,68 @@ function CustomTooltip({ active, payload, homeTeamName, awayTeamName }: CustomTo
   );
 }
 
-// Extended data point with territory values for coloring
-interface ChartDataPoint extends WinProbabilityPoint {
-  homeTerritory: number; // Value for home team's area (above 50%)
-  awayTerritory: number; // Value for away team's area (below 50%)
-}
-
 export function WinProbabilityChart({
   data,
   homeColor,
-  awayColor,
   homeTeamName,
   awayTeamName,
 }: WinProbabilityChartProps) {
-  // Ensure colors are visible on dark background
-  const visibleHomeColor = ensureVisibleColor(homeColor);
-  const visibleAwayColor = ensureVisibleColor(awayColor);
-
-  if (!data || data.length === 0) {
-    return (
-      <div className="flex h-48 items-center justify-center text-sm text-gray-500">
-        No win probability data available
-      </div>
-    );
-  }
-
-  // Process data to create territory values for each team
-  // homeTerritory: shows area above 50% (when home is winning)
-  // awayTerritory: shows area below 50% (when away is winning)
-  const chartData: ChartDataPoint[] = data.map((point) => ({
-    ...point,
-    homeTerritory: Math.max(point.homeWinPercentage, 50),
-    awayTerritory: Math.min(point.homeWinPercentage, 50),
-  }));
-
-  // Calculate domain for x-axis
-  const maxSeconds = Math.max(...data.map((d) => d.secondsElapsed));
-  const xDomain = [0, Math.max(maxSeconds, 60 * 60)]; // At least show to end of regulation
-
-  // Filter quarter markers to show only relevant ones
-  const visibleMarkers = QUARTER_MARKERS.filter((m) => m.seconds <= xDomain[1]);
-
+  if (!data.length)
+    return <p className="text-sm text-zinc-400">No win probability data available</p>;
+  const overtime = data.some((point) => point.quarter > 4);
+  const ticks = overtime ? [0, 900, 1800, 2700, 3600] : [0, 900, 1800, 2700];
+  const color = getContrastSafeColor(homeColor);
   return (
-    <div className="h-48 w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-          <defs>
-            {/* Home team gradient: fills from 50% upward */}
-            <linearGradient id="homeGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={visibleHomeColor} stopOpacity={0.8} />
-              <stop offset="100%" stopColor={visibleHomeColor} stopOpacity={0.3} />
-            </linearGradient>
-            {/* Away team gradient: fills from 50% downward */}
-            <linearGradient id="awayGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={visibleAwayColor} stopOpacity={0.3} />
-              <stop offset="100%" stopColor={visibleAwayColor} stopOpacity={0.8} />
-            </linearGradient>
-          </defs>
-
-          <XAxis
-            dataKey="secondsElapsed"
-            type="number"
-            domain={xDomain}
-            ticks={visibleMarkers.map((m) => m.seconds)}
-            tickFormatter={formatQuarterTick}
-            tick={{ fill: "#9ca3af", fontSize: 12 }}
-            axisLine={{ stroke: "#374151" }}
-            tickLine={{ stroke: "#374151" }}
-          />
-
-          <YAxis
-            domain={[0, 100]}
-            ticks={[0, 25, 50, 75, 100]}
-            tick={{ fill: "#9ca3af", fontSize: 10 }}
-            axisLine={{ stroke: "#374151" }}
-            tickLine={{ stroke: "#374151" }}
-            tickFormatter={(v) => `${v}%`}
-          />
-
-          {/* 50% reference line - the "battle line" */}
-          <ReferenceLine y={50} stroke="#6b7280" strokeDasharray="3 3" />
-
-          {/* Quarter dividers */}
-          {visibleMarkers.slice(1).map((marker) => (
-            <ReferenceLine
-              key={marker.label}
-              x={marker.seconds}
-              stroke="#374151"
-              strokeDasharray="2 2"
+    <figure>
+      <figcaption className="mb-3 text-xs text-zinc-400">Chance to win · {homeTeamName}</figcaption>
+      <div className="h-40 min-w-0 sm:h-52">
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart
+            data={data}
+            accessibilityLayer
+            title={`${homeTeamName} win probability by game clock`}
+            margin={{ left: 0, right: 12, top: 8, bottom: 0 }}
+          >
+            <XAxis
+              type="number"
+              dataKey="secondsElapsed"
+              domain={[0, overtime ? "dataMax" : 3600]}
+              ticks={ticks}
+              tickFormatter={(seconds) => gamePeriod(seconds / 900 + 1)}
+              tick={{ fontSize: 11, fill: "#a1a1aa" }}
+              tickLine={false}
+              axisLine={false}
             />
-          ))}
-
-          <Tooltip
-            content={<CustomTooltip homeTeamName={homeTeamName} awayTeamName={awayTeamName} />}
-            cursor={{ stroke: "#6b7280", strokeDasharray: "3 3" }}
-          />
-
-          {/* Home team territory: area above 50% */}
-          <Area
-            type="monotone"
-            dataKey="homeTerritory"
-            baseValue={50}
-            stroke="none"
-            fill="url(#homeGradient)"
-            strokeWidth={0}
-            dot={false}
-            activeDot={false}
-            isAnimationActive={false}
-          />
-
-          {/* Away team territory: area below 50% */}
-          <Area
-            type="monotone"
-            dataKey="awayTerritory"
-            baseValue={50}
-            stroke="none"
-            fill="url(#awayGradient)"
-            strokeWidth={0}
-            dot={false}
-            activeDot={false}
-            isAnimationActive={false}
-          />
-
-          {/* Main probability line - rendered last to be on top */}
-          <Area
-            type="monotone"
-            dataKey="homeWinPercentage"
-            stroke="#ffffff"
-            fill="transparent"
-            strokeWidth={2}
-            dot={false}
-            activeDot={{ r: 4, fill: "#ffffff", stroke: "#374151", strokeWidth: 2 }}
-          />
-        </AreaChart>
-      </ResponsiveContainer>
-
-      {/* Legend */}
-      <div className="mt-2 flex justify-center gap-6 text-xs">
-        <div className="flex items-center gap-1.5">
-          <div className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: visibleAwayColor }} />
-          <span className="text-gray-400">{awayTeamName}</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <div className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: visibleHomeColor }} />
-          <span className="text-gray-400">{homeTeamName}</span>
-        </div>
+            <YAxis
+              domain={[0, 100]}
+              ticks={[0, 25, 50, 75, 100]}
+              tickFormatter={(v) => `${v}%`}
+              width={42}
+              tick={{ fontSize: 11, fill: "#a1a1aa" }}
+              tickLine={false}
+              axisLine={false}
+            />
+            <ReferenceLine y={50} stroke="#a1a1aa" strokeDasharray="4 4" />
+            {ticks.slice(1).map((x) => (
+              <ReferenceLine key={x} x={x} stroke="#3f3f46" />
+            ))}
+            <Tooltip
+              isAnimationActive={false}
+              content={<CustomTooltip homeTeamName={homeTeamName} awayTeamName={awayTeamName} />}
+            />
+            <Area
+              type="linear"
+              dataKey="homeWinPercentage"
+              stroke={color}
+              fill={color}
+              fillOpacity={0.14}
+              strokeWidth={2.5}
+              dot={data.length === 1}
+              isAnimationActive={false}
+            />
+          </AreaChart>
+        </ResponsiveContainer>
       </div>
-    </div>
+    </figure>
   );
 }

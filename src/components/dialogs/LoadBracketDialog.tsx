@@ -157,7 +157,7 @@ export function LoadBracketDialog({ open, onOpenChange }: LoadBracketDialogProps
                       size="sm"
                       onClick={() => handleLoad(saved)}
                       disabled={isActive}
-                      className="bg-gradient-to-r from-red-600 to-blue-600 hover:from-red-700 hover:to-blue-700 disabled:opacity-50 md:h-10 md:px-5 md:text-base"
+                      className="h-11 touch-manipulation md:px-5 md:text-base"
                     >
                       {isActive ? "Active" : "Load"}
                     </Button>
