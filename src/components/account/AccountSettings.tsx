@@ -32,7 +32,7 @@ export function AccountSettings() {
               </span>
             </label>
             <p id="ridiculous-stats-description" className="text-sm leading-relaxed text-gray-400">
-              Find oddities in the box score and compare them with real football history. Off by
+              Find absurdly specific historical stats for this game, complete with receipts. Off by
               default.
             </p>
           </div>

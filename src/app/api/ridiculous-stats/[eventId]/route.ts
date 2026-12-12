@@ -4,7 +4,7 @@ import { json } from "@/lib/bracket-api";
 import { getAccountSettings } from "@/lib/db/account-settings";
 import { fetchGameBoxscore } from "@/lib/espn-boxscore";
 import { loadHistoricalComparison } from "@/lib/db/historical-stats";
-import { buildDeck } from "@/lib/ridiculous-stats/engine";
+import { generateFacts } from "@/lib/ridiculous-stats/engine";
 import type { RidiculousResponse } from "@/lib/ridiculous-stats/types";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +45,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ even
       context.teams.map((t) => t.team),
       context.teams[0].date,
     );
-    // A head-to-head comparison needs both sides of the same snapshot.
+    if (!imports.length) return empty("The historical archive is being prepared. Try again later.");
+    // Use a single source for both teams so the winning margin stays consistent.
     let source: "ESPN" | "nflverse" = "ESPN";
     if (context.status === "final") {
       const [home, away] = context.teams.map((team) =>
@@ -64,7 +65,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ even
         source = "nflverse";
       }
     }
-    const facts = buildDeck(
+    const facts = generateFacts(
       context,
       history,
       imports.map((i) => i.season),

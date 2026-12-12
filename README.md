@@ -120,19 +120,19 @@ that have not opted in do not see the feature; its API also requires opt-in.
 Settings and insight responses are private and never cached by the CDN.
 
 Then open a game's **Stats** tab and choose **Generate ridiculous stat**. Both the
-setting and insight card carry a **BETA** badge. The first result looks for
-oddities in the box score, like a team whose punts traveled farther than its
-offense. **Show the receipts** reveals the exact team totals and the math.
-The rules run locally, with no LLM or extra data service. The game ID breaks
-ties so the same snapshot and index give the same result on reload.
+setting and insight card carry a **BETA** badge. The generator finds real
+franchise records, long gaps and streaks under absurdly specific conditions.
+For example, it can check road games with exactly two punts and more carries
+than pass attempts. The qualifiers come from the selected game. Each must
+narrow the comparison to earlier games that also meet it.
 
-**Another ridiculous stat** cycles through different topics and up to two
-historical comparisons. The archive search checks 20 metrics across overall team
-history, opponent, month, weekday and location. It favors broad comparisons and
-first-since claims. All nickname categories share one optional last spot in
-short rotations. A performance never gets repeated under different filters.
-Historical receipts list the earlier games with dates, values and ESPN links.
-Before kickoff or without enough evidence, the feature shows an empty state.
+**Another ridiculous stat** rotates between teams, metrics and kinds of claims.
+The game ID breaks ties so a snapshot and index always give the same result.
+Nickname filters share one optional last slot. **Show the receipts** lists
+the current totals and the qualifying games with dates, relevant measurements
+and ESPN links. Streaks and win–loss records show scores from the featured
+team’s perspective. Runs count consecutive qualifying games. A tie ends a run.
+All selection and writing use local rules with no LLM or additional API.
 
 Historical data comes from [nflverse team stats](https://nflreadr.nflverse.com/reference/load_team_stats.html)
 and [nflverse schedules](https://nflreadr.nflverse.com/reference/load_schedules.html).
@@ -181,7 +181,7 @@ For production, set a random **`CRON_SECRET`** of at least 32 characters in Verc
 The daily 10:00 UTC cron authenticates with that secret, backfills the archive on
 its first run, and subsequently refreshes the latest two seasons. Vercel cron jobs
 run only on production deployments. Seed preview databases with the CLI for
-historical comparisons. An empty archive still allows box score math. To populate a
+historical comparisons. An empty archive shows a message. To populate a
 new production database immediately after deployment, run `bun run stats:import`
 with that environment's database connection. An interrupted import resumes at
 the remaining seasons on the next run. Upstream or database failures preserve

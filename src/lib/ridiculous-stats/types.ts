@@ -52,12 +52,15 @@ export interface Receipt {
   opponent: string;
   location: Location;
   value: number;
+  detail?: string;
+  pointsAllowed?: number;
 }
 
-export interface HistoricalFact {
+export interface RidiculousFact {
   id: string;
   text: string;
-  kind: "record" | "since";
+  kind: "record" | "since" | "streak" | "split";
+  detail?: string;
   nicknameComparison?: true;
   metric: Metric;
   metricLabel: string;
@@ -69,16 +72,6 @@ export interface HistoricalFact {
   cutoff: string;
   receipts: Receipt[];
 }
-
-export interface BoxScoreFact {
-  id: string;
-  kind: "box";
-  text: string;
-  inputs: { team: string; metric: Metric; value: number }[];
-  calculation: string;
-}
-
-export type RidiculousFact = HistoricalFact | BoxScoreFact;
 
 export interface RidiculousResponse {
   eventId: string;

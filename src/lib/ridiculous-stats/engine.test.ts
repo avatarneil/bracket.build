@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildDeck, generateFacts } from "./engine";
+import { generateFacts } from "./engine";
 import { emptyMeasurements, type GameContext, type Metric, type TeamGame } from "./types";
 import { franchise, OPPONENT_GROUPS, teamName } from "./teams";
 
@@ -254,8 +254,9 @@ test("one performance stays one story across locations, dates, opponents and nic
   );
   const facts = generateFacts(context(), rows, [2024, 2025]);
   assert.equal(facts.length, 1);
-  assert.equal(facts[0].sampleSize, 80);
-  assert.deepEqual(facts[0].filters, ["regular-season games"]);
+  assert.ok(facts[0].sampleSize >= 10 && facts[0].sampleSize < rows.length);
+  assert.equal(facts[0].metric, "rushingYards");
+  assert.ok(!facts[0].nicknameComparison);
 });
 
 test("cats, birds, animals and letter counts compete for a single trailing spot", () => {
@@ -274,12 +275,11 @@ test("cats, birds, animals and letter counts compete for a single trailing spot"
       passingTouchdowns: 1,
     },
   }));
-  const deck = buildDeck(target, rows, [2024, 2025]);
-  assert.equal(deck[0].kind, "box");
-  assert.equal(deck[1].kind, "record");
-  assert.equal(deck.filter((f) => f.kind !== "box" && f.nicknameComparison).length, 1);
-  assert.match(deck.at(-1)!.id, /:(birds|animals):/);
-  assert.deepEqual(buildDeck(target, [...rows].reverse(), [2025, 2024]), deck);
+  const deck = generateFacts(target, rows, [2024, 2025]);
+  assert.equal(deck[0].kind, "record");
+  assert.equal(deck.filter((f) => f.nicknameComparison).length, 1);
+  assert.ok(deck.at(-1)!.nicknameComparison);
+  assert.deepEqual(generateFacts(target, [...rows].reverse(), [2025, 2024]), deck);
 });
 
 test("deck skips repeated evidence and mirrored stats even when both sides set records", () => {
@@ -295,10 +295,11 @@ test("deck skips repeated evidence and mirrored stats even when both sides set r
       metrics: { ...emptyMeasurements(), pointsAllowed: 20, interceptionsThrown: 0 },
     },
   ]);
-  const deck = buildDeck(target, rows, [2024, 2025]);
-  assert.equal(deck.length, 2);
-  assert.equal(deck[0].kind, "box");
-  assert.match(deck[1].id, /:interceptions(Made|Thrown):/);
+  const deck = generateFacts(target, rows, [2024, 2025]);
+  assert.equal(deck.length, 3);
+  assert.equal(deck.filter((f) => /:interceptions(Made|Thrown):/.test(f.id)).length, 1);
+  assert.equal(deck.filter((f) => /:points(Allowed)?:/.test(f.id)).length, 1);
+  assert.equal(deck.filter((f) => f.metric === "punts").length, 1);
 });
 
 test("singular counts and live verbs read naturally", () => {
@@ -323,13 +324,14 @@ test("singular counts and live verbs read naturally", () => {
 
 test("letter counts share one trailing slot, even when team variety or first-since would favor them", () => {
   const target = context("live");
+  for (const team of target.teams) team.date = "2025-11-16";
   const rows = target.teams.flatMap((team) =>
     Array.from({ length: 32 }, (_, i) =>
       game({
         gameId: `${team.team}-${i}`,
         team: team.team,
         season: 2024,
-        date: new Date(Date.UTC(2024, 9, i + 1)).toISOString().slice(0, 10),
+        date: new Date(Date.UTC(2024, 9, i + 2)).toISOString().slice(0, 10),
         opponent: ["LAC", "TEN", "DAL", "BUF"][i % 4],
         metrics: {
           ...emptyMeasurements(),

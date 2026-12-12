@@ -3,7 +3,7 @@
 import { LoaderCircle, Shuffle, Sparkles } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { displayDate, METRICS, type RidiculousResponse } from "@/lib/ridiculous-stats/types";
+import { displayDate, type RidiculousResponse } from "@/lib/ridiculous-stats/types";
 
 const buttonClass =
   "min-h-11 touch-manipulation rounded-lg border border-violet-400/40 px-3 py-2 text-sm font-medium text-violet-100 transition-colors hover:border-violet-300 hover:bg-violet-400/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 disabled:cursor-wait disabled:opacity-60";
@@ -97,7 +97,7 @@ export function RidiculousStats({ eventId }: { eventId: string }) {
     }
   }
 
-  const sampleSize = fact && fact.kind !== "box" ? fact.sampleSize : 0;
+  const sampleSize = fact?.sampleSize ?? 0;
   const page = Math.min(receiptPage ?? 0, Math.max(0, Math.ceil(sampleSize / 10) - 1));
   const label =
     current?.error || (data && !fact)
@@ -122,11 +122,13 @@ export function RidiculousStats({ eventId }: { eventId: string }) {
       </div>
       {index == null && (
         <p className="mb-4 text-sm leading-relaxed text-gray-300">
-          See what happens when we do a little too much math on this game.
+          Find the franchise record that requires the most footnotes.
         </p>
       )}
       <div aria-live="polite" aria-atomic="true" aria-busy={loading}>
-        {loading && !data && <p className="mb-4 text-sm text-gray-300">Checking the box score…</p>}
+        {loading && !data && (
+          <p className="mb-4 text-sm text-gray-300">Checking the history books…</p>
+        )}
         {current?.error && <p className="mb-4 text-sm text-amber-200">{current.error}</p>}
         {data && !fact && <p className="mb-4 text-sm text-gray-300">{data.message}</p>}
         {fact && (
@@ -134,14 +136,15 @@ export function RidiculousStats({ eventId }: { eventId: string }) {
             <p className="mb-3 break-words text-base leading-relaxed text-white">{fact.text}</p>
             <p className="mb-4 text-xs leading-relaxed text-gray-300 tabular-nums">
               {data.index + 1} of {data.count} ·{" "}
-              {fact.kind === "box" ? (
-                "Box score math"
-              ) : (
-                <>
-                  {fact.kind === "since" ? "First since" : "Game record"} ·{" "}
-                  {new Intl.NumberFormat("en-US").format(fact.sampleSize)} earlier games checked
-                </>
-              )}
+              {
+                {
+                  since: "First since",
+                  record: "Game record",
+                  streak: "Streak",
+                  split: "Win–loss record",
+                }[fact.kind]
+              }{" "}
+              · {new Intl.NumberFormat("en-US").format(fact.sampleSize)} earlier games checked
               {data?.live && (
                 <>
                   {" "}
@@ -151,8 +154,7 @@ export function RidiculousStats({ eventId }: { eventId: string }) {
                     minute: "2-digit",
                     second: "2-digit",
                   }).format(new Date(data.asOf))}
-                  . {fact.kind !== "box" && "Compared with completed games. "}Generate another for
-                  an updated snapshot.
+                  . Compared with completed games. Generate another for an updated snapshot.
                 </>
               )}
             </p>
@@ -188,38 +190,7 @@ export function RidiculousStats({ eventId }: { eventId: string }) {
           </button>
         )}
       </div>
-      {fact?.kind === "box" && receiptPage != null && (
-        <div id={`receipts-${eventId}`} className="mt-4 min-w-0 border-t border-violet-400/25 pt-4">
-          <dl className="space-y-2 text-sm">
-            {fact.inputs.map(({ team, metric, value }) => (
-              <div key={`${team}:${metric}`} className="flex items-baseline justify-between gap-3">
-                <dt className="min-w-0 break-words text-gray-300">
-                  {team} · {METRICS[metric]}
-                </dt>
-                <dd className="shrink-0 font-medium tabular-nums">
-                  {new Intl.NumberFormat("en-US").format(value)}
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <p className="mt-3 break-words text-sm leading-relaxed tabular-nums">
-            {fact.calculation}
-          </p>
-          <a
-            href={
-              data?.source === "nflverse"
-                ? "https://nflreadr.nflverse.com/reference/load_team_stats.html"
-                : `https://www.espn.com/nfl/boxscore/_/gameId/${eventId}`
-            }
-            target="_blank"
-            rel="noreferrer"
-            className="mt-1 inline-flex min-h-11 touch-manipulation items-center rounded text-xs text-violet-200 underline underline-offset-2 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
-          >
-            {data?.source === "nflverse" ? "Team totals from nflverse" : "View box score on ESPN"}
-          </a>
-        </div>
-      )}
-      {fact && fact.kind !== "box" && receiptPage != null && (
+      {fact && receiptPage != null && (
         <div id={`receipts-${eventId}`} className="mt-4 min-w-0 border-t border-violet-400/25 pt-4">
           <p className="mb-2 text-sm font-medium text-white">
             {fact.metricLabel} · {fact.team}
@@ -231,6 +202,9 @@ export function RidiculousStats({ eventId }: { eventId: string }) {
               "Categories use nicknames at game time, counting letters only. "}
             Franchise history follows relocations.
           </p>
+          {fact.detail && (
+            <p className="mb-3 break-words text-sm tabular-nums">This game · {fact.detail}</p>
+          )}
           <table className="w-full table-fixed text-left text-sm">
             <caption className="sr-only">Historical games supporting this comparison</caption>
             <thead>
@@ -239,7 +213,7 @@ export function RidiculousStats({ eventId }: { eventId: string }) {
                   Earlier game
                 </th>
                 <th scope="col" className="w-20 pb-2 text-right font-medium">
-                  Value
+                  {fact.kind === "split" || fact.kind === "streak" ? "Score" : "Value"}
                 </th>
               </tr>
             </thead>
@@ -267,9 +241,15 @@ export function RidiculousStats({ eventId }: { eventId: string }) {
                         </span>
                       </>
                     )}
+                    {receipt.detail && (
+                      <span className="block text-xs text-gray-300 tabular-nums">
+                        {receipt.detail}
+                      </span>
+                    )}
                   </td>
                   <td className="py-2 text-right tabular-nums">
                     {new Intl.NumberFormat("en-US").format(receipt.value)}
+                    {receipt.pointsAllowed != null && `–${receipt.pointsAllowed}`}
                   </td>
                 </tr>
               ))}
