@@ -177,85 +177,12 @@
   display: none;
 }
 
-/* Horizontal bounce animation for scroll hint arrow */
-@keyframes bounce-x {
-  0%,
-  100% {
-    transform: translateX(0);
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
-  50% {
-    transform: translateX(4px);
-  }
-}
-
-.animate-bounce-x {
-  animation: bounce-x 1s ease-in-out infinite;
-}
-
-/* Subtle pulse animation for possession glow */
-@keyframes pulse-subtle {
-  0%,
-  100% {
-    opacity: 1;
-    filter: brightness(1);
-  }
-  50% {
-    opacity: 0.95;
-    filter: brightness(1.1);
-  }
-}
-
-.animate-pulse-subtle {
-  animation: pulse-subtle 1.5s ease-in-out infinite;
-}
-
-/* Subtle bounce for football icon */
-@keyframes bounce-subtle {
-  0%,
-  100% {
-    transform: translateY(-50%) scale(1);
-  }
-  50% {
-    transform: translateY(-50%) scale(1.1);
-  }
-}
-
-.animate-bounce-subtle {
-  animation: bounce-subtle 0.8s ease-in-out infinite;
-}
-
-/* Glow pulse for possession */
-@keyframes glow-pulse {
-  0%,
-  100% {
-    box-shadow:
-      0 0 15px 3px currentColor,
-      0 0 30px 6px currentColor;
-    opacity: 0.8;
-  }
-  50% {
-    box-shadow:
-      0 0 25px 5px currentColor,
-      0 0 50px 10px currentColor;
-    opacity: 1;
-  }
-}
-
-.animate-glow-pulse {
-  animation: glow-pulse 1s ease-in-out infinite;
-}
-
-/* Color shimmer animation for stats button (works for text and icons) */
-@keyframes color-shimmer {
-  0%,
-  100% {
-    color: #9ca3af;
-  }
-  50% {
-    color: #fbbf24;
-  }
-}
-
-.animate-color-shimmer {
-  animation: color-shimmer 1.5s ease-in-out infinite;
 }

@@ -45,95 +45,38 @@ export function BracketControls({ onResetName }: BracketControlsProps) {
 
   return (
     <>
-      {/* Desktop controls - hidden on mobile since we have MobileActionBar */}
-      <div
-        data-testid="desktop-controls"
-        className="hidden items-center justify-center gap-2 lg:flex"
-      >
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="outline"
-              className="border-gray-600 bg-gray-800 text-white hover:bg-gray-700"
-            >
-              <RotateCcw className="mr-2 h-4 w-4" />
-              Reset
-              <ChevronDown className="ml-2 h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent className="border-gray-700 bg-gray-800">
-            <DropdownMenuItem
-              data-testid="reset-btn"
-              onClick={handleResetBracket}
-              className="cursor-pointer text-white focus:bg-gray-700 focus:text-white"
-            >
-              <RotateCcw className="mr-2 h-4 w-4" />
-              Reset Bracket
-            </DropdownMenuItem>
-            <DropdownMenuSeparator className="bg-gray-700" />
-            <DropdownMenuItem
-              onClick={handleResetName}
-              className="cursor-pointer text-white focus:bg-gray-700 focus:text-white"
-            >
-              <User className="mr-2 h-4 w-4" />
-              Change Name
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        <Button
-          data-testid="save-bracket-btn"
-          onClick={() => setSaveDialogOpen(true)}
-          className="bg-gradient-to-r from-red-600 to-blue-600 text-white hover:from-red-700 hover:to-blue-700"
-        >
-          <Save className="mr-2 h-4 w-4" />
-          Save Bracket
-        </Button>
-
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" className="min-h-11 touch-manipulation px-2 text-zinc-300">
+            Reset <ChevronDown aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem
+            data-testid="reset-btn"
+            onClick={handleResetBracket}
+            className="min-h-11"
+          >
+            <RotateCcw aria-hidden="true" /> Reset Bracket
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={handleResetName} className="min-h-11">
+            <User aria-hidden="true" /> Change Name
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <div data-testid="desktop-controls" className="hidden items-center gap-2 lg:flex">
         <Button
           data-testid="load-bracket-btn"
           variant="outline"
           onClick={() => setLoadDialogOpen(true)}
-          className="border-gray-600 bg-gray-800 text-white hover:bg-gray-700"
         >
-          <FolderOpen className="mr-2 h-4 w-4" />
-          Load
+          <FolderOpen aria-hidden="true" /> Load
         </Button>
-
         <ShareMenu />
-      </div>
-
-      {/* Mobile/Tablet: Show reset dropdown at top - larger on tablets */}
-      <div className="flex justify-center lg:hidden">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="outline"
-              className="border-gray-600 bg-gray-800 text-white hover:bg-gray-700 md:h-11 md:px-5 md:text-base"
-            >
-              <RotateCcw className="mr-2 h-4 w-4 md:h-5 md:w-5" />
-              Reset
-              <ChevronDown className="ml-2 h-4 w-4 md:h-5 md:w-5" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent className="border-gray-700 bg-gray-800 md:text-base">
-            <DropdownMenuItem
-              onClick={handleResetBracket}
-              className="cursor-pointer text-white focus:bg-gray-700 focus:text-white md:py-3"
-            >
-              <RotateCcw className="mr-2 h-4 w-4 md:h-5 md:w-5" />
-              Reset Bracket
-            </DropdownMenuItem>
-            <DropdownMenuSeparator className="bg-gray-700" />
-            <DropdownMenuItem
-              onClick={handleResetName}
-              className="cursor-pointer text-white focus:bg-gray-700 focus:text-white md:py-3"
-            >
-              <User className="mr-2 h-4 w-4 md:h-5 md:w-5" />
-              Change Name
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <Button data-testid="save-bracket-btn" onClick={() => setSaveDialogOpen(true)}>
+          <Save aria-hidden="true" /> Save Bracket
+        </Button>
       </div>
 
       <LoadBracketDialog open={loadDialogOpen} onOpenChange={setLoadDialogOpen} />

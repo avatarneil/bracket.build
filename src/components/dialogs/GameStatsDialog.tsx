@@ -215,9 +215,9 @@ export function GameStatsDialog({
         </div>
 
         {/* Team matchup header */}
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-1 sm:gap-2">
           {/* Away team */}
-          <div className="flex flex-1 items-center gap-2 md:gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-2 md:gap-3">
             {awayTeam && (
               <img
                 src={awayTeam.logoUrl}
@@ -238,8 +238,8 @@ export function GameStatsDialog({
           </div>
 
           {/* Scores and status */}
-          <div className="flex flex-col items-center px-2">
-            <div className="flex items-center gap-3">
+          <div className="flex shrink-0 flex-col items-center sm:px-2">
+            <div className="flex items-center gap-1 sm:gap-3">
               <span
                 className={cn(
                   "text-2xl font-bold tabular-nums md:text-3xl",
@@ -281,7 +281,7 @@ export function GameStatsDialog({
           </div>
 
           {/* Home team */}
-          <div className="flex flex-1 flex-row-reverse items-center gap-2 md:gap-3">
+          <div className="flex min-w-0 flex-1 flex-row-reverse items-center gap-2 md:gap-3">
             {homeTeam && (
               <img
                 src={homeTeam.logoUrl}
@@ -315,7 +315,11 @@ export function GameStatsDialog({
       )}
 
       {/* Tab navigation */}
-      <div role="tablist" className="flex gap-1 border-b border-gray-700 px-4 md:px-6">
+      <div
+        role="tablist"
+        aria-label="Game details"
+        className="flex items-center justify-between border-b border-gray-700 px-1 sm:px-3 md:px-4"
+      >
         {tabs.map((tab, index) => (
           <button
             key={tab.id}
@@ -328,13 +332,13 @@ export function GameStatsDialog({
             onClick={() => setActiveTab(tab.id)}
             onKeyDown={(e) => handleTabKeyDown(e, index)}
             className={cn(
-              "relative px-4 py-2.5 text-sm font-medium transition-colors md:py-3 md:text-base",
+              "relative min-h-11 min-w-11 touch-manipulation px-1 py-2 text-xs font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white min-[375px]:text-sm sm:px-2 md:text-base",
               activeTab === tab.id ? "text-white" : "text-gray-400 hover:text-gray-200",
             )}
           >
             {tab.label}
             {activeTab === tab.id && (
-              <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-red-500 to-blue-500" />
+              <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-amber-300" />
             )}
           </button>
         ))}
@@ -345,7 +349,8 @@ export function GameStatsDialog({
             type="button"
             onClick={() => refetch()}
             disabled={isLoading}
-            className="ml-auto flex items-center gap-1.5 px-2 py-2 text-xs text-gray-400 hover:text-white disabled:opacity-50"
+            aria-label="Refresh"
+            className="flex min-h-11 min-w-11 touch-manipulation items-center justify-center gap-1.5 text-xs text-gray-400 hover:text-white focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50 sm:ml-auto"
           >
             <RefreshCw className={cn("h-3.5 w-3.5", isLoading && "animate-spin")} />
             <span className="hidden sm:inline">Refresh</span>
@@ -460,7 +465,7 @@ export function GameStatsDialog({
       <section
         data-testid="game-stats-panel"
         aria-label={gameDetailsLabel}
-        className="relative overflow-hidden rounded-2xl border border-gray-700 bg-gray-900 text-white shadow-2xl shadow-black/40"
+        className="relative overflow-hidden rounded-lg border border-white/10 bg-gray-900 text-white"
       >
         {content}
       </section>

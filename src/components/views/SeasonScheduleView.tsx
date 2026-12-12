@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { AlertCircle, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useGameDialog } from "@/contexts/GameDialogContext";
+import { cn } from "@/lib/utils";
 import type { SeasonSchedule } from "@/types";
 import { ScheduleGameRow } from "./ScheduleGameRow";
 
@@ -17,6 +18,12 @@ interface SeasonScheduleViewProps {
   isSidebar?: boolean;
 }
 
+const gameDay = new Intl.DateTimeFormat(undefined, {
+  weekday: "long",
+  month: "short",
+  day: "numeric",
+});
+
 function formatWeekDate(date: string) {
   return new Intl.DateTimeFormat(undefined, {
     month: "short",
@@ -28,13 +35,16 @@ function formatWeekDate(date: string) {
 
 function ScheduleSkeleton() {
   return (
-    <div className="w-full max-w-2xl animate-pulse" aria-label="Loading schedule">
-      <div className="mb-4 h-11 rounded-lg bg-gray-900" />
-      <div className="overflow-hidden rounded-xl bg-gray-900">
-        {[0, 1, 2].map((item) => (
-          <div key={item} className="space-y-3 border-b border-gray-800 p-5 last:border-0">
-            <div className="h-10 rounded-lg bg-gray-800" />
-            <div className="h-10 rounded-lg bg-gray-800" />
+    <div className="w-full" role="status">
+      <span className="sr-only">Loading schedule…</span>
+      <div className="mb-3 h-11 max-w-md rounded-md bg-zinc-900" />
+      <div className="mb-3 h-11 w-44 rounded-md bg-zinc-900" />
+      <div className="h-9 bg-zinc-900" />
+      <div className="grid gap-x-8 lg:grid-cols-2">
+        {[0, 1, 2, 3].map((item) => (
+          <div key={item} className="space-y-2 border-b border-white/10 p-3">
+            <div className="h-9 w-2/3 rounded bg-zinc-900" />
+            <div className="h-9 w-1/2 rounded bg-zinc-900" />
           </div>
         ))}
       </div>
@@ -68,7 +78,6 @@ export function SeasonScheduleView({
     absoluteSelectedIndex >= 0
       ? Math.floor(absoluteSelectedIndex / pageSize) + 1
       : Math.max(1, Math.min(pageCount, Number.isInteger(requestedPage) ? requestedPage : 1));
-  const selectedIndex = absoluteSelectedIndex < 0 ? -1 : absoluteSelectedIndex % pageSize;
   const visibleGames = schedule?.games.slice((page - 1) * pageSize, page * pageSize) ?? [];
   const changePage = (next: number) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -80,16 +89,15 @@ export function SeasonScheduleView({
   };
 
   useEffect(() => {
-    if (!isSidebar) return;
     const list = listRef.current;
-    const row = list?.children.item(selectedIndex) ?? null;
+    const row = list?.querySelector('[aria-current="true"]') ?? null;
     const previousRow = previousSelectedRowRef.current;
     previousSelectedRowRef.current = row;
     const activeElement = document.activeElement;
     const needsFocus =
       activeElement === document.body || activeElement?.getClientRects().length === 0;
 
-    if (list && row) {
+    if (isSidebar && list && row) {
       const listBox = list.getBoundingClientRect();
       const rowBox = row.getBoundingClientRect();
       // Scroll only the schedule, without moving the page or the game details.
@@ -100,10 +108,10 @@ export function SeasonScheduleView({
     }
 
     // Keep keyboard focus usable when the active card hides or the details panel closes.
-    if (needsFocus) {
-      (row ?? previousRow)?.querySelector("button")?.focus({ preventScroll: true });
+    if (needsFocus && (isSidebar || previousRow)) {
+      (row ?? previousRow)?.querySelector("button")?.focus({ preventScroll: isSidebar });
     }
-  }, [isSidebar, selectedGameId, selectedIndex]);
+  }, [isSidebar, selectedGameId, absoluteSelectedIndex]);
 
   if (isLoading && !schedule) return <ScheduleSkeleton />;
 
@@ -130,25 +138,22 @@ export function SeasonScheduleView({
   const selectedWeek = schedule.weeks[weekIndex];
   const previousWeek = weekIndex > 0 ? schedule.weeks[weekIndex - 1] : null;
   const nextWeek = weekIndex < schedule.weeks.length - 1 ? schedule.weeks[weekIndex + 1] : null;
+  const days = new Map<string, typeof visibleGames>();
+  for (const game of visibleGames) {
+    const day = gameDay.format(new Date(game.date));
+    const games = days.get(day);
+    if (games) games.push(game);
+    else days.set(day, [game]);
+  }
 
   return (
     <section
       data-testid="season-schedule"
-      className="w-full max-w-2xl dashboard:flex dashboard:min-h-0 dashboard:flex-col"
+      className="flex min-h-0 w-full flex-col"
       aria-labelledby="schedule-title"
     >
-      <div className="flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => previousWeek && onSelectWeek(previousWeek.number)}
-          disabled={!previousWeek || isLoading}
-          aria-label={previousWeek ? `Show ${previousWeek.label}` : "No previous week"}
-          className="flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-lg text-gray-300 transition-colors hover:bg-gray-900 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-30"
-        >
-          <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-        </button>
-
-        <div className="min-w-0 text-center">
+      <div className="flex items-center gap-1">
+        <div className="mr-auto min-w-0">
           <h2 id="schedule-title" className="sr-only">
             {schedule.weekLabel} schedule
           </h2>
@@ -161,7 +166,7 @@ export function SeasonScheduleView({
             value={schedule.week}
             onChange={(event) => onSelectWeek(Number.parseInt(event.target.value, 10))}
             disabled={isLoading}
-            className="min-h-11 w-full max-w-52 touch-manipulation rounded-lg border border-gray-700 bg-gray-900 px-3 text-center text-base font-bold tabular-nums text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-60"
+            className="min-h-11 max-w-full touch-manipulation rounded-md bg-black pr-1 text-xl font-semibold tracking-tight text-white hover:text-amber-300 focus-visible:outline-2 focus-visible:outline-white disabled:opacity-60 sm:text-2xl"
           >
             {schedule.weeks.map((week) => (
               <option key={week.number} value={week.number}>
@@ -175,15 +180,24 @@ export function SeasonScheduleView({
 
         <button
           type="button"
+          onClick={() => previousWeek && onSelectWeek(previousWeek.number)}
+          disabled={!previousWeek || isLoading}
+          aria-label={previousWeek ? `Show ${previousWeek.label}` : "No previous week"}
+          className="flex size-11 shrink-0 touch-manipulation items-center justify-center rounded-md text-zinc-300 hover:bg-zinc-800 hover:text-white focus-visible:outline-2 focus-visible:outline-white disabled:opacity-30"
+        >
+          <ChevronLeft className="size-5" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
           onClick={() => nextWeek && onSelectWeek(nextWeek.number)}
           disabled={!nextWeek || isLoading}
           aria-label={nextWeek ? `Show ${nextWeek.label}` : "No next week"}
-          className="flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-lg text-gray-300 transition-colors hover:bg-gray-900 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-30"
+          className="flex size-11 shrink-0 touch-manipulation items-center justify-center rounded-md text-zinc-300 hover:bg-zinc-800 hover:text-white focus-visible:outline-2 focus-visible:outline-white disabled:opacity-30"
         >
           <ChevronRight className="h-5 w-5" aria-hidden="true" />
         </button>
       </div>
-      <div className="mb-3 mt-1 flex flex-wrap items-center justify-center gap-x-2 text-xs tabular-nums text-gray-400">
+      <div className="mb-3 flex flex-wrap items-center gap-x-2 text-xs tabular-nums text-zinc-400">
         {selectedWeek && (
           <p>
             <time dateTime={selectedWeek.startDate}>{formatWeekDate(selectedWeek.startDate)}</time>
@@ -194,8 +208,13 @@ export function SeasonScheduleView({
         )}
         <p>
           {selectedWeek && <span aria-hidden="true">· </span>}
-          {schedule.games.length} {schedule.games.length === 1 ? "game" : "games"}
+          {schedule.games.length.toLocaleString()} {schedule.games.length === 1 ? "game" : "games"}
         </p>
+        {!isSidebar &&
+          !schedule.games.some((game) => game.isInProgress) &&
+          schedule.games.length > 0 && (
+            <p className="ml-auto hidden dashboard:block">No games are live</p>
+          )}
       </div>
 
       {pageCount > 1 && (
@@ -234,11 +253,28 @@ export function SeasonScheduleView({
       ) : (
         <ul
           ref={listRef}
-          className="divide-y divide-gray-800 overflow-hidden rounded-xl bg-gray-900 dashboard:min-h-0 dashboard:flex-1 dashboard:overflow-y-auto dashboard:overscroll-contain"
+          className={cn(
+            "space-y-4",
+            isSidebar && "min-h-0 flex-1 overflow-y-auto overscroll-contain",
+          )}
           aria-live="polite"
         >
-          {visibleGames.map((game) => (
-            <ScheduleGameRow key={game.id} game={game} />
+          {Array.from(days, ([day, games]) => (
+            <li key={day}>
+              <h3 className="bg-zinc-900 px-2 py-2 text-sm font-semibold text-zinc-200 sm:px-4">
+                {day}
+              </h3>
+              <div
+                className={cn(
+                  "grid gap-x-8",
+                  !isSidebar && schedule.phase !== "postseason" && "lg:grid-cols-2",
+                )}
+              >
+                {games.map((game) => (
+                  <ScheduleGameRow key={game.id} game={game} />
+                ))}
+              </div>
+            </li>
           ))}
         </ul>
       )}

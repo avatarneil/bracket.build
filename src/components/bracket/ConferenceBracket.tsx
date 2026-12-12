@@ -15,21 +15,7 @@ export function ConferenceBracket({ conference }: ConferenceBracketProps) {
   const isAFC = conference === "AFC";
 
   return (
-    <div className="flex flex-col gap-2">
-      {/* Conference Header */}
-      <div
-        className={cn(
-          "rounded-lg px-4 py-2 text-center font-bold text-white",
-          // On mobile/tablet/medium desktop: always left-aligned
-          // On wide desktop (2xl+): AFC left-aligned (above Wild Card on outer edge), NFC right-aligned (above Wild Card on outer edge)
-          "self-start 2xl:self-auto",
-          isAFC ? "2xl:self-start" : "2xl:self-end",
-          isAFC ? "bg-red-700" : "bg-blue-700",
-        )}
-      >
-        {conference}
-      </div>
-
+    <div className="w-max">
       {/* Bracket Rounds
           Mobile/Tablet/Medium Desktop: Always left-to-right (flex-row) - Wild Card -> Divisional -> Championship
           Wide Desktop (2xl+): Outside-in layout where Wild Card is on the outer edges, Championship near Super Bowl
@@ -38,7 +24,7 @@ export function ConferenceBracket({ conference }: ConferenceBracketProps) {
       */}
       <div
         className={cn(
-          "flex items-center gap-3 sm:gap-4 md:gap-5",
+          "flex items-center gap-3 sm:gap-4 md:gap-5 2xl:gap-3",
           // Mobile/Tablet/Medium Desktop: always left to right (Wild Card -> Championship)
           "flex-row",
           // Wide Desktop (2xl+): AFC stays left-to-right (WC outer, Champ center), NFC reverses (Champ center, WC outer)
@@ -46,7 +32,7 @@ export function ConferenceBracket({ conference }: ConferenceBracketProps) {
         )}
       >
         {/* Wild Card Round - fixed width columns prevent layout shift */}
-        <div className="flex w-52 flex-shrink-0 flex-col gap-3 sm:w-56 sm:gap-4 md:w-60 md:gap-5 2xl:w-52">
+        <div className="flex w-52 flex-shrink-0 flex-col gap-3 sm:w-56 sm:gap-4 md:w-60 md:gap-5 2xl:w-48 min-[103rem]:w-52">
           <div className="text-center text-xs font-semibold uppercase text-gray-400 md:text-sm">
             Wild Card
           </div>
@@ -63,7 +49,7 @@ export function ConferenceBracket({ conference }: ConferenceBracketProps) {
         </div>
 
         {/* Divisional Round - fixed width columns prevent layout shift */}
-        <div className="flex w-52 flex-shrink-0 flex-col gap-6 sm:w-56 sm:gap-8 md:w-60 md:gap-12 2xl:w-52 2xl:gap-16">
+        <div className="flex w-52 flex-shrink-0 flex-col gap-6 sm:w-56 sm:gap-8 md:w-60 md:gap-12 2xl:w-48 min-[103rem]:w-52 2xl:gap-16">
           <div className="text-center text-xs font-semibold uppercase text-gray-400 md:text-sm">
             Divisional
           </div>
@@ -80,7 +66,7 @@ export function ConferenceBracket({ conference }: ConferenceBracketProps) {
         </div>
 
         {/* Conference Championship - fixed width columns prevent layout shift */}
-        <div className="flex w-52 flex-shrink-0 flex-col sm:w-56 md:w-60 2xl:w-52">
+        <div className="flex w-52 flex-shrink-0 flex-col sm:w-56 md:w-60 2xl:w-48 min-[103rem]:w-52">
           <div className="text-center text-xs font-semibold uppercase text-gray-400 md:text-sm">
             {conference} Champ
           </div>

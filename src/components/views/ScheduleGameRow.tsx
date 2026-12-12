@@ -1,158 +1,140 @@
 "use client";
 
 import Image from "next/image";
-import { Radio } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useGameDialog } from "@/contexts/GameDialogContext";
 import { scheduleGameToLiveInfo } from "@/lib/schedule-game";
 import { cn } from "@/lib/utils";
 import type { ScheduleGame } from "@/types";
 
-interface ScheduleGameRowProps {
-  game: ScheduleGame;
-}
+const kickoff = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
-function formatKickoff(date: string): string {
-  return new Intl.DateTimeFormat(undefined, {
-    weekday: "short",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(date));
-}
-
-function TeamLine({
+export function TeamLine({
   team,
+  game,
   score,
-  isDimmed,
-  isLive,
-  hasPossession,
-  showScore,
+  large = false,
 }: {
   team: ScheduleGame["homeTeam"];
+  game: ScheduleGame;
   score: number | null;
-  isDimmed: boolean;
-  isLive: boolean;
-  hasPossession: boolean;
-  showScore: boolean;
+  large?: boolean;
 }) {
+  const lost = game.isComplete && game.winnerId && game.winnerId !== team.id;
+  const possession = game.isInProgress && game.possession === team.id;
   return (
-    <div className={cn("flex min-w-0 items-center gap-3", isDimmed && "text-gray-400")}>
-      <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-white sm:h-10 sm:w-10">
-        <Image src={team.logoUrl} alt="" fill sizes="40px" className="object-contain p-1" />
-      </div>
+    <div className={cn("flex min-w-0 items-center gap-2.5", lost ? "text-zinc-400" : "text-white")}>
+      <Image
+        src={team.logoUrl}
+        alt=""
+        width={40}
+        height={40}
+        className={cn(
+          "shrink-0 rounded-md bg-zinc-100 object-contain p-0.5",
+          large ? "size-10" : "size-8",
+        )}
+      />
       <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className={cn("truncate font-semibold", !isDimmed && "text-white")}>
-            <span className="sm:hidden">{team.abbreviation}</span>
-            <span className="hidden sm:inline">{team.displayName}</span>
+        <div className={cn("flex items-center gap-1.5 font-semibold", !large && "text-sm")}>
+          <span className="truncate" title={team.displayName}>
+            {large ? (
+              team.displayName
+            ) : (
+              <>
+                <span className="@min-[23rem]:hidden">
+                  {game.league === "college-football" ? team.abbreviation : team.name}
+                </span>
+                <span className="hidden @min-[23rem]:inline">{team.displayName}</span>
+              </>
+            )}
           </span>
-          {hasPossession && (
-            <span className="text-xs" aria-label={`${team.displayName} has possession`}>
-              🏈
-            </span>
+          {possession && (
+            <span
+              role="img"
+              aria-label={`${team.displayName} has possession`}
+              className="h-2 w-3 shrink-0 -rotate-45 rounded-[50%] bg-amber-300"
+            />
           )}
         </div>
-        {team.record && <span className="text-xs text-gray-400">{team.record}</span>}
+        {team.record && <div className="text-xs tabular-nums text-zinc-400">{team.record}</div>}
       </div>
-      {showScore && (
+      {(game.isInProgress || game.isComplete) && (
         <span
           className={cn(
-            "font-mono text-2xl font-bold tabular-nums",
-            isLive ? "text-yellow-300" : isDimmed ? "text-gray-500" : "text-white",
+            "tabular-nums",
+            large ? "text-3xl" : "text-xl",
+            lost ? "font-medium" : "font-bold",
           )}
         >
-          {score ?? 0}
+          {score ?? "–"}
         </span>
       )}
     </div>
   );
 }
 
-export function ScheduleGameRow({ game }: ScheduleGameRowProps) {
+export function ScheduleGameRow({ game }: { game: ScheduleGame }) {
   const { openGameDialog, selectedGame } = useGameDialog();
   const isSelected = selectedGame?.matchup.id === `schedule-${game.id}`;
-  const showScore = game.isInProgress || game.isComplete;
   const broadcast = game.broadcasts.join(", ");
-
-  const openGame = () => {
-    openGameDialog(scheduleGameToLiveInfo(game));
-  };
-
   const content = (
-    <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-      <div className="space-y-3">
-        <TeamLine
-          team={game.awayTeam}
-          score={game.awayScore}
-          isDimmed={game.isComplete && !!game.winnerId && game.winnerId !== game.awayTeam.id}
-          isLive={game.isInProgress}
-          hasPossession={game.possession === game.awayTeam.id}
-          showScore={showScore}
-        />
-        <TeamLine
-          team={game.homeTeam}
-          score={game.homeScore}
-          isDimmed={game.isComplete && !!game.winnerId && game.winnerId !== game.homeTeam.id}
-          isLive={game.isInProgress}
-          hasPossession={game.possession === game.homeTeam.id}
-          showScore={showScore}
-        />
+    <div className="@container grid grid-cols-[minmax(0,1fr)_32%] items-center gap-3">
+      <div className="min-w-0 space-y-2">
+        <TeamLine team={game.awayTeam} score={game.awayScore} game={game} />
+        <TeamLine team={game.homeTeam} score={game.homeScore} game={game} />
       </div>
-
-      <div className="flex items-center justify-between gap-4 border-t border-gray-800 pt-3 sm:w-40 sm:flex-col sm:items-end sm:border-l sm:border-t-0 sm:pl-5 sm:pt-0 sm:text-right">
-        <div>
-          {game.isInProgress ? (
-            <div
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold",
-                game.isRedZone ? "bg-red-600 text-white" : "bg-yellow-400 text-black",
-              )}
-            >
-              <Radio className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{game.statusText}</span>
-            </div>
-          ) : game.isComplete ? (
-            <div>
-              <span className="text-sm font-bold text-gray-300">Final</span>
-              <div className="mt-1 text-xs font-medium text-gray-400">Full stats →</div>
-            </div>
-          ) : (
-            <time dateTime={game.date} className="text-sm font-semibold text-white">
-              {formatKickoff(game.date)}
-            </time>
-          )}
-        </div>
-        <div className="min-w-0 text-right text-xs text-gray-400">
-          {broadcast && <div className="font-medium text-gray-400">{broadcast}</div>}
-          {game.venue && <div className="hidden truncate sm:block">{game.venue}</div>}
-        </div>
+      <div className="min-w-0 border-l border-white/10 pl-2 text-right text-xs tabular-nums text-zinc-400 @min-[23rem]:pl-4">
+        {game.isInProgress ? (
+          <div className={cn("font-semibold", game.isRedZone ? "text-red-400" : "text-amber-300")}>
+            <div>{game.isRedZone ? "Red zone" : "Live"}</div>
+            <div className="mt-1">{game.statusText}</div>
+          </div>
+        ) : game.isComplete ? (
+          <div className="text-sm font-semibold text-zinc-200">Final</div>
+        ) : (
+          <time dateTime={game.date} className="text-sm font-semibold text-white">
+            {kickoff.format(new Date(game.date))}
+          </time>
+        )}
+        {isSelected ? (
+          <p className="mt-1 font-medium text-amber-300">Viewing details</p>
+        ) : game.isComplete ? (
+          <div className="mt-1 inline-flex items-center gap-0.5 group-hover:text-white">
+            Full stats <ChevronRight className="size-3" aria-hidden="true" />
+          </div>
+        ) : null}
+        {broadcast && !isSelected && <div className="mt-1 break-words">{broadcast}</div>}
+        {game.venue && (
+          <div className="mt-1 hidden truncate @min-[23rem]:block" title={game.venue}>
+            {game.venue}
+          </div>
+        )}
       </div>
     </div>
   );
 
   return (
-    <li
+    <div
       data-testid={`schedule-game-${game.id}`}
       aria-current={isSelected ? "true" : undefined}
       className={cn(
-        "relative px-4 py-4 sm:px-5",
-        isSelected
-          ? "bg-yellow-400/10 ring-2 ring-inset ring-yellow-300/70"
-          : game.isInProgress && "bg-yellow-400/[0.06]",
+        "min-w-0 border-b border-white/10",
+        isSelected && "bg-amber-300/10 shadow-[inset_3px_0_0_var(--color-amber-300)]",
       )}
     >
-      {isSelected && <p className="mb-2 text-xs font-semibold text-yellow-300">Viewing details</p>}
       {game.isInProgress || game.isComplete ? (
         <button
           type="button"
-          onClick={openGame}
+          onClick={() => openGameDialog(scheduleGameToLiveInfo(game))}
           aria-label={`View ${game.isComplete ? "final stats" : "live updates"} for ${game.awayTeam.displayName} at ${game.homeTeam.displayName}`}
-          className="-m-2 block w-[calc(100%+1rem)] rounded-lg p-2 text-left touch-manipulation transition-colors hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          aria-describedby={`score-${game.id}`}
+          className="group block w-full cursor-pointer touch-manipulation px-2 py-3 text-left hover:bg-white/[0.07] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white sm:px-4"
         >
-          {content}
+          <div id={`score-${game.id}`}>{content}</div>
         </button>
       ) : (
-        <article>{content}</article>
+        <article className="px-2 py-3 sm:px-4">{content}</article>
       )}
-    </li>
+    </div>
   );
 }

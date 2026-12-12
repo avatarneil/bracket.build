@@ -144,7 +144,7 @@ export function SaveBracketDialog({ open, onOpenChange }: SaveBracketDialogProps
           <Button
             onClick={handleSave}
             disabled={isSaving}
-            className="bg-gradient-to-r from-red-600 to-blue-600 hover:from-red-700 hover:to-blue-700 md:h-11 md:px-6 md:text-base"
+            className="h-11 touch-manipulation md:px-6 md:text-base"
           >
             {isSaving && (
               <Loader2

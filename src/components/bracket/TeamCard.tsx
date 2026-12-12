@@ -51,7 +51,9 @@ export function TeamCard({
     // Scroll the card into view on mobile for better UX
     if (buttonRef.current) {
       buttonRef.current.scrollIntoView({
-        behavior: "smooth",
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
         block: "nearest",
         inline: "center",
       });
@@ -130,31 +132,14 @@ export function TeamCard({
     return (
       <div
         className={cn(
-          "flex items-center gap-2 rounded-lg border-2 border-dashed border-gray-600 bg-gray-800/50",
+          "flex items-center gap-2 rounded-md border border-dashed border-zinc-700 bg-zinc-900/50",
           getSizeClasses(),
         )}
       >
-        <div
-          className={cn(
-            "flex items-center justify-center rounded bg-gray-700",
-            getIconSizeClasses(),
-          )}
-        >
-          <span className="text-xs text-gray-500">?</span>
-        </div>
-        <span className="text-sm text-gray-500">TBD</span>
+        <span className="text-sm text-zinc-400">TBD</span>
       </div>
     );
   }
-
-  // Determine the glow color based on state
-  const getPossessionGlow = () => {
-    if (!hasPossession) return undefined;
-    if (isRedZone) {
-      return "0 0 20px 4px rgba(239, 68, 68, 0.6), 0 0 40px 8px rgba(239, 68, 68, 0.3)";
-    }
-    return `0 0 15px 3px ${team.primaryColor}80, 0 0 30px 6px ${team.primaryColor}40`;
-  };
 
   return (
     <button
@@ -162,17 +147,16 @@ export function TeamCard({
       type="button"
       data-testid={`team-card-${team.id}`}
       data-selected={isWinner || undefined}
+      aria-pressed={isWinner}
       onClick={handleClick}
       disabled={disabled}
       className={cn(
-        "relative flex w-full items-center gap-2 rounded-lg border-2 transition-all duration-200",
+        "relative flex w-full items-center gap-1.5 min-h-11 touch-manipulation rounded-md border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white",
         getSizeClasses(),
         // Winner state - using pure gold for NFL championship feel
-        isWinner && "border-[#D4BE8C] bg-[#D4BE8C]/15 shadow-lg shadow-[#D4BE8C]/20",
+        isWinner && "border-[#D4BE8C] bg-[#D4BE8C]/15",
         // Loser state
-        isLoser && "border-gray-600 bg-gray-800/50 opacity-50",
-        // Possession state - pulsing glow animation
-        hasPossession && !isWinner && !isLoser && "animate-pulse-subtle",
+        isLoser && "border-gray-600 bg-gray-800/50",
         // Red zone possession
         hasPossession && isRedZone && !isWinner && !isLoser && "border-red-500/70",
         // Normal possession
@@ -204,12 +188,7 @@ export function TeamCard({
             : hasPossession
               ? "#facc15"
               : team.primaryColor,
-        borderLeftWidth: "6px",
-        boxShadow: isWinner
-          ? "inset 4px 0 8px -2px rgba(255, 215, 0, 0.4)"
-          : hasPossession
-            ? getPossessionGlow()
-            : `inset 4px 0 8px -2px ${team.primaryColor}40`,
+        borderLeftWidth: "3px",
       }}
     >
       {/* Team Logo */}
@@ -231,25 +210,26 @@ export function TeamCard({
       {/* Seed Badge */}
       <div
         className={cn(
-          "flex flex-shrink-0 items-center justify-center rounded-full font-bold text-white",
+          "flex flex-shrink-0 items-center justify-center rounded font-semibold tabular-nums text-zinc-300",
           getSeedBadgeClasses(),
         )}
-        style={{ backgroundColor: team.primaryColor }}
       >
         {team.seed}
       </div>
 
       {/* Team Info - Team name is primary (shorter, more recognizable) */}
       <div className="flex min-w-0 flex-1 flex-col items-start">
-        <span className={cn("truncate font-semibold text-white", getCityTextClasses())}>
+        <span className={cn("max-w-full truncate font-semibold text-white", getCityTextClasses())}>
           {team.name}
         </span>
-        <span className={cn("truncate text-gray-400", getTeamNameTextClasses())}>{team.city}</span>
+        <span className={cn("max-w-full truncate text-gray-400", getTeamNameTextClasses())}>
+          {team.city}
+        </span>
       </div>
 
       {/* Score display */}
       {score !== undefined && score !== null && (
-        <div className="ml-1 flex-shrink-0 rounded bg-gray-900/80 px-1.5 py-0.5 md:px-2">
+        <div className="shrink-0">
           <span
             className={cn("font-mono text-sm font-bold tabular-nums md:text-base", scoreColorClass)}
           >
@@ -270,25 +250,12 @@ export function TeamCard({
         </div>
       )}
 
-      {/* Possession indicator - football icon with glow */}
       {hasPossession && !isWinner && (
-        <div
-          className={cn(
-            "absolute -left-3 top-1/2 -translate-y-1/2 flex items-center justify-center",
-            "animate-bounce-subtle",
-          )}
-        >
-          <div
-            className={cn(
-              "flex h-6 w-6 items-center justify-center rounded-full shadow-lg",
-              isRedZone ? "bg-red-500 shadow-red-500/50" : "bg-yellow-400 shadow-yellow-400/50",
-            )}
-          >
-            <span className="text-sm" role="img" aria-label="Has possession">
-              🏈
-            </span>
-          </div>
-        </div>
+        <span
+          role="img"
+          aria-label="Has possession"
+          className="absolute -left-1 top-1/2 h-2 w-3 -translate-y-1/2 -rotate-45 rounded-[50%] bg-amber-300"
+        />
       )}
     </button>
   );

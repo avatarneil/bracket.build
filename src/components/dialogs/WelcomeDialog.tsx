@@ -1,6 +1,5 @@
 "use client";
 
-import { Trophy } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,36 +35,42 @@ export function WelcomeDialog({ open, onComplete, onSkip }: WelcomeDialogProps) 
   };
 
   return (
-    <Dialog open={open}>
+    <Dialog
+      open={open}
+      onOpenChange={(open) => {
+        if (!open) onSkip?.();
+      }}
+    >
       <DialogContent
         showCloseButton={false}
-        className="border-gray-700 bg-gray-900 text-white sm:max-w-md md:max-w-lg md:p-8"
+        onOpenAutoFocus={(event) => {
+          if (window.matchMedia("(pointer: coarse)").matches) {
+            event.preventDefault();
+            (event.currentTarget as HTMLElement).focus();
+          }
+        }}
+        className="max-h-[90dvh] overflow-y-auto border-zinc-700 bg-zinc-900 text-white sm:max-w-md"
       >
-        <DialogHeader className="items-center">
-          <div className="mb-2 flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-red-600 to-blue-600 md:mb-4 md:h-20 md:w-20">
-            <Trophy className="h-8 w-8 text-white md:h-10 md:w-10" />
-          </div>
-          <DialogTitle className="font-mono text-2xl tracking-tight text-white md:text-3xl">
-            bracket.build
-          </DialogTitle>
-          <DialogDescription className="text-center text-gray-400 md:text-base">
-            Build your NFL playoff bracket and share your Super Bowl predictions with friends and
-            family.
+        <DialogHeader className="text-left">
+          <DialogTitle className="text-2xl tracking-tight">Your playoff bracket</DialogTitle>
+          <DialogDescription className="text-zinc-300">
+            Pick each matchup through the Super Bowl. Your name appears on the bracket you share.
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 md:space-y-6">
           <div className="space-y-2 md:space-y-3">
             <Label htmlFor="name" className="text-gray-300 md:text-base">
-              What&apos;s your name?
+              Your name
             </Label>
             <Input
               id="name"
+              name="name"
+              autoComplete="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Enter your name"
-              className="border-gray-600 bg-gray-800 text-white placeholder:text-gray-500 md:h-12 md:text-base"
-              autoFocus
+              placeholder="Alex…"
+              className="h-11 border-zinc-600 text-base text-white placeholder:text-zinc-400 md:text-base"
             />
           </div>
 
@@ -73,18 +78,18 @@ export function WelcomeDialog({ open, onComplete, onSkip }: WelcomeDialogProps) 
             <Button
               type="submit"
               disabled={!name.trim()}
-              className="w-full bg-gradient-to-r from-red-600 to-blue-600 hover:from-red-700 hover:to-blue-700 md:h-12 md:text-base"
+              className="h-11 w-full touch-manipulation"
             >
-              Start Building My Bracket
+              Start building
             </Button>
             {onSkip && (
               <Button
                 type="button"
                 variant="ghost"
                 onClick={onSkip}
-                className="w-full text-gray-400 hover:text-white md:h-12 md:text-base"
+                className="h-11 w-full touch-manipulation text-zinc-300 hover:text-white"
               >
-                Just Viewing
+                Just viewing
               </Button>
             )}
           </DialogFooter>

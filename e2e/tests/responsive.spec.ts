@@ -30,18 +30,23 @@ test.describe("Responsive Behavior", () => {
     await expect(page.locator('[data-testid="mobile-action-bar"]')).toBeVisible();
   });
 
-  test("bracket is scrollable on mobile", async ({ page }) => {
+  test("mobile round controls reach the championship and return to wild card", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
-    await expect(page.locator('[data-testid="bracket"]')).toBeVisible();
-
-    // The bracket container should be scrollable
-    const bracket = page.locator('[data-testid="bracket"]');
-    const scrollWidth = await bracket.evaluate((el) => el.scrollWidth);
-    const clientWidth = await bracket.evaluate((el) => el.clientWidth);
-
-    // On mobile, content should be wider than viewport (scrollable)
-    expect(scrollWidth).toBeGreaterThanOrEqual(clientWidth);
+    const left = page.getByRole("button", { name: "Scroll AFC rounds left" });
+    const right = page.getByRole("button", { name: "Scroll AFC rounds right" });
+    const afc = page.locator('[data-conference="AFC"]');
+    await expect(left).toBeDisabled();
+    await expect(afc.getByText("AFC Champ", { exact: true })).not.toBeInViewport();
+    await right.press("Enter");
+    await right.press("Enter");
+    await expect(right).toBeDisabled();
+    await expect(afc.getByText("AFC Champ", { exact: true })).toBeInViewport({ ratio: 1 });
+    await left.press("Enter");
+    await left.press("Enter");
+    await expect(left).toBeDisabled();
+    await expect(afc.getByText("Wild Card", { exact: true })).toBeInViewport({ ratio: 1 });
   });
 
   test("welcome dialog is responsive", async ({ page, clearLocalStorage: _clearLocalStorage }) => {

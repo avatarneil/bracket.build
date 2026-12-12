@@ -29,29 +29,14 @@ function ActionButton({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        "group relative flex flex-col items-center gap-1 rounded-xl px-5 py-2.5 transition-all duration-150 md:gap-1.5 md:px-6 md:py-3",
-        "active:scale-95",
-        variant === "default" && [
-          "text-white/60",
-          "hover:bg-white/5 hover:text-white",
-          "active:bg-white/10",
-        ],
-        variant === "primary" && [
-          "bg-white text-black",
-          "shadow-[0_0_20px_rgba(255,255,255,0.15)]",
-          "hover:bg-white/90",
-          "active:bg-white/80",
-        ],
-        disabled && "pointer-events-none opacity-50",
+        "flex min-h-11 flex-1 touch-manipulation items-center justify-center gap-2 rounded-md text-sm font-medium focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50",
+        variant === "primary"
+          ? "bg-zinc-100 text-black hover:bg-white"
+          : "text-zinc-300 hover:bg-zinc-800 hover:text-white",
       )}
     >
-      <Icon
-        className={cn(
-          "h-5 w-5 transition-transform duration-150 md:h-6 md:w-6",
-          variant === "default" && "group-hover:scale-110",
-        )}
-      />
-      <span className="text-[10px] font-bold uppercase tracking-wider md:text-xs">{label}</span>
+      <Icon className={cn("size-4", disabled && "animate-spin")} aria-hidden="true" />
+      {label}
     </button>
   );
 }
@@ -62,7 +47,6 @@ export function MobileActionBar() {
   const [loadDialogOpen, setLoadDialogOpen] = useState(false);
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [_isSaving, setIsSaving] = useState(false);
 
   // Hide action bar in Live Games view
   if (viewMode === "live-games") {
@@ -84,17 +68,6 @@ export function MobileActionBar() {
     } finally {
       setIsGenerating(false);
     }
-  };
-
-  const handleSaveScreenshot = async () => {
-    setIsSaving(true);
-    const blob = await generateImage();
-    if (blob) {
-      const filename = `${bracket.userName.replace(/\s+/g, "-")}-bracket-${Date.now()}.png`;
-      await downloadImage(blob, filename);
-      toast.success("Bracket saved as image!");
-    }
-    setIsSaving(false);
   };
 
   const handleShare = async () => {
@@ -194,21 +167,15 @@ export function MobileActionBar() {
     );
   }
 
-  // Normal state: clean floating dock
   return (
     <>
       <div
         data-testid="mobile-action-bar"
-        className="fixed bottom-0 left-0 right-0 z-50 flex justify-center px-4 pb-4 md:pb-6 lg:hidden safe-area-bottom"
+        className="fixed inset-x-0 bottom-0 z-40 flex justify-center border-t border-white/15 bg-black pt-2 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:hidden safe-area-bottom"
       >
-        {/* Dock */}
-        <div className="flex items-center gap-1 rounded-2xl border border-white/10 bg-black p-1.5 shadow-2xl md:gap-2 md:rounded-3xl md:p-2">
+        <div className="flex w-full max-w-md items-center gap-2 px-3">
           <ActionButton onClick={() => setLoadDialogOpen(true)} icon={FolderOpen} label="Load" />
 
-          {/* Divider */}
-          <div className="mx-1 h-8 w-px bg-white/10 md:mx-1.5 md:h-10" />
-
-          {/* Save - Primary action */}
           <ActionButton
             onClick={() => setSaveDialogOpen(true)}
             icon={Save}
@@ -216,10 +183,6 @@ export function MobileActionBar() {
             variant="primary"
           />
 
-          {/* Divider */}
-          <div className="mx-1 h-8 w-px bg-white/10 md:mx-1.5 md:h-10" />
-
-          {/* Share */}
           <ActionButton
             onClick={handleShare}
             disabled={isGenerating}

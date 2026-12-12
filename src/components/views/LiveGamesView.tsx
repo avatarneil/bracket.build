@@ -23,7 +23,7 @@ export function LiveGamesView() {
   if (isLoadingLiveResults) {
     return (
       <div className="flex min-h-[200px] items-center justify-center">
-        <div className="text-gray-400">Loading games...</div>
+        <div className="text-gray-400">Loading games…</div>
       </div>
     );
   }
@@ -31,11 +31,8 @@ export function LiveGamesView() {
   if (games.length === 0) {
     return (
       <div className="flex min-h-[300px] flex-col items-center justify-center px-4 text-center">
-        <div className="mb-4 text-6xl">🏈</div>
-        <h3 className="mb-2 text-xl font-semibold text-white">No Games Available</h3>
-        <p className="max-w-sm text-gray-400">
-          Check back during Wild Card weekend to see live game updates and scores.
-        </p>
+        <h3 className="mb-2 text-xl font-semibold text-white">No playoff games yet</h3>
+        <p className="max-w-sm text-gray-400">Switch to Bracket to make your picks.</p>
       </div>
     );
   }
@@ -63,7 +60,7 @@ export function LiveGamesView() {
       {/* Upcoming Games */}
       {upcomingGames.length > 0 && (
         <section>
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-gray-500">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-zinc-400">
             Upcoming
           </h2>
           <div className="space-y-3">
@@ -77,7 +74,7 @@ export function LiveGamesView() {
       {/* Completed Games */}
       {completedGames.length > 0 && (
         <section>
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-gray-500">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-zinc-400">
             Final
           </h2>
           <div className="space-y-3">
