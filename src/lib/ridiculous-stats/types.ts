@@ -54,10 +54,11 @@ export interface Receipt {
   value: number;
 }
 
-export interface RidiculousFact {
+export interface HistoricalFact {
   id: string;
   text: string;
   kind: "record" | "since";
+  nicknameComparison?: true;
   metric: Metric;
   metricLabel: string;
   value: number;
@@ -69,6 +70,16 @@ export interface RidiculousFact {
   receipts: Receipt[];
 }
 
+export interface BoxScoreFact {
+  id: string;
+  kind: "box";
+  text: string;
+  inputs: { team: string; metric: Metric; value: number }[];
+  calculation: string;
+}
+
+export type RidiculousFact = HistoricalFact | BoxScoreFact;
+
 export interface RidiculousResponse {
   eventId: string;
   fact: RidiculousFact | null;
@@ -76,6 +87,7 @@ export interface RidiculousResponse {
   index: number;
   live: boolean;
   asOf: number;
+  source?: "ESPN" | "nflverse";
   message?: string;
 }
 

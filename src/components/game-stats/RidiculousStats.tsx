@@ -3,7 +3,7 @@
 import { LoaderCircle, Shuffle, Sparkles } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { displayDate, type RidiculousResponse } from "@/lib/ridiculous-stats/types";
+import { displayDate, METRICS, type RidiculousResponse } from "@/lib/ridiculous-stats/types";
 
 const buttonClass =
   "min-h-11 touch-manipulation rounded-lg border border-violet-400/40 px-3 py-2 text-sm font-medium text-violet-100 transition-colors hover:border-violet-300 hover:bg-violet-400/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300 disabled:cursor-wait disabled:opacity-60";
@@ -49,7 +49,7 @@ export function RidiculousStats({ eventId }: { eventId: string }) {
           signal: controller.signal,
         });
         if (!response.ok)
-          throw new Error("Historical stats are temporarily unavailable. Try again.");
+          throw new Error("Ridiculous stats are temporarily unavailable. Try again.");
         const result: RidiculousResponse = await response.json();
         if (result.eventId !== eventId)
           throw new Error("These stats belong to a different game. Try again.");
@@ -68,7 +68,7 @@ export function RidiculousStats({ eventId }: { eventId: string }) {
             error:
               error instanceof Error
                 ? error.message
-                : "Unable to load historical stats. Try again.",
+                : "Unable to load ridiculous stats. Try again.",
           }));
       }
     })();
@@ -97,7 +97,8 @@ export function RidiculousStats({ eventId }: { eventId: string }) {
     }
   }
 
-  const page = Math.min(receiptPage ?? 0, Math.max(0, Math.ceil((fact?.sampleSize ?? 0) / 10) - 1));
+  const sampleSize = fact && fact.kind !== "box" ? fact.sampleSize : 0;
+  const page = Math.min(receiptPage ?? 0, Math.max(0, Math.ceil(sampleSize / 10) - 1));
   const label =
     current?.error || (data && !fact)
       ? "Try again"
@@ -121,31 +122,37 @@ export function RidiculousStats({ eventId }: { eventId: string }) {
       </div>
       {index == null && (
         <p className="mb-4 text-sm leading-relaxed text-gray-300">
-          What makes this game unusual? Compare its stats with real football history.
+          See what happens when we do a little too much math on this game.
         </p>
       )}
       <div aria-live="polite" aria-atomic="true" aria-busy={loading}>
-        {loading && !data && (
-          <p className="mb-4 text-sm text-gray-300">Checking the history books…</p>
-        )}
+        {loading && !data && <p className="mb-4 text-sm text-gray-300">Checking the box score…</p>}
         {current?.error && <p className="mb-4 text-sm text-amber-200">{current.error}</p>}
         {data && !fact && <p className="mb-4 text-sm text-gray-300">{data.message}</p>}
         {fact && (
           <>
             <p className="mb-3 break-words text-base leading-relaxed text-white">{fact.text}</p>
-            <p className="mb-4 text-xs leading-relaxed text-gray-300">
-              {new Intl.NumberFormat("en-US").format(fact.sampleSize)} earlier games checked ·{" "}
-              {data?.live ? "Live snapshot" : fact.kind === "since" ? "First since" : "Game record"}
+            <p className="mb-4 text-xs leading-relaxed text-gray-300 tabular-nums">
+              {data.index + 1} of {data.count} ·{" "}
+              {fact.kind === "box" ? (
+                "Box score math"
+              ) : (
+                <>
+                  {fact.kind === "since" ? "First since" : "Game record"} ·{" "}
+                  {new Intl.NumberFormat("en-US").format(fact.sampleSize)} earlier games checked
+                </>
+              )}
               {data?.live && (
                 <>
                   {" "}
-                  · As of{" "}
+                  · Live snapshot as of{" "}
                   {new Intl.DateTimeFormat(undefined, {
                     hour: "numeric",
                     minute: "2-digit",
                     second: "2-digit",
                   }).format(new Date(data.asOf))}
-                  . Compared with completed games. Generate another for an updated snapshot.
+                  . {fact.kind !== "box" && "Compared with completed games. "}Generate another for
+                  an updated snapshot.
                 </>
               )}
             </p>
@@ -181,15 +188,48 @@ export function RidiculousStats({ eventId }: { eventId: string }) {
           </button>
         )}
       </div>
-      {fact && receiptPage != null && (
+      {fact?.kind === "box" && receiptPage != null && (
+        <div id={`receipts-${eventId}`} className="mt-4 min-w-0 border-t border-violet-400/25 pt-4">
+          <dl className="space-y-2 text-sm">
+            {fact.inputs.map(({ team, metric, value }) => (
+              <div key={`${team}:${metric}`} className="flex items-baseline justify-between gap-3">
+                <dt className="min-w-0 break-words text-gray-300">
+                  {team} · {METRICS[metric]}
+                </dt>
+                <dd className="shrink-0 font-medium tabular-nums">
+                  {new Intl.NumberFormat("en-US").format(value)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-3 break-words text-sm leading-relaxed tabular-nums">
+            {fact.calculation}
+          </p>
+          <a
+            href={
+              data?.source === "nflverse"
+                ? "https://nflreadr.nflverse.com/reference/load_team_stats.html"
+                : `https://www.espn.com/nfl/boxscore/_/gameId/${eventId}`
+            }
+            target="_blank"
+            rel="noreferrer"
+            className="mt-1 inline-flex min-h-11 touch-manipulation items-center rounded text-xs text-violet-200 underline underline-offset-2 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
+          >
+            {data?.source === "nflverse" ? "Team totals from nflverse" : "View box score on ESPN"}
+          </a>
+        </div>
+      )}
+      {fact && fact.kind !== "box" && receiptPage != null && (
         <div id={`receipts-${eventId}`} className="mt-4 min-w-0 border-t border-violet-400/25 pt-4">
           <p className="mb-2 text-sm font-medium text-white">
             {fact.metricLabel} · {fact.team}
           </p>
           <p className="mb-3 break-words text-xs leading-relaxed text-gray-300">
-            {fact.filters.join(" · ")}. Archive from the {fact.coverageStart}; only games before{" "}
-            {displayDate(fact.cutoff)}. Categories use nicknames at game time, counting letters
-            only. Franchise history follows relocations.
+            {fact.filters.join(" · ")}. Archive from the {fact.coverageStart} through the games
+            before {displayDate(fact.cutoff)}.{" "}
+            {fact.nicknameComparison &&
+              "Categories use nicknames at game time, counting letters only. "}
+            Franchise history follows relocations.
           </p>
           <table className="w-full table-fixed text-left text-sm">
             <caption className="sr-only">Historical games supporting this comparison</caption>
@@ -263,7 +303,7 @@ export function RidiculousStats({ eventId }: { eventId: string }) {
             rel="noreferrer"
             className="mt-3 inline-flex min-h-11 touch-manipulation items-center rounded text-xs text-violet-200 underline underline-offset-2 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
           >
-            Historical data: nflverse · Current game: ESPN
+            Historical data from nflverse · Current game from {data.source ?? "ESPN"}
           </a>
         </div>
       )}

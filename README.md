@@ -120,17 +120,19 @@ that have not opted in do not see the feature; its API also requires opt-in.
 Settings and insight responses are private and never cached by the CDN.
 
 Then open a game's **Stats** tab and choose **Generate ridiculous stat**. Both the
-setting and insight card carry a **BETA** badge. The feature
-searches 20 team metrics across opponent nickname categories, month, weekday, and
-home/away/neutral location, plus the exact opponent and overall team history.
-Every claim starts with a measured total from the selected game. Football-context
-comparisons take priority, with first-since claims ahead of records and ties,
-including rare low totals in completed games. Letter-count categories share at
-most one result per game, shown after the other comparisons. There is no standalone
-historical-trivia fallback or LLM.
-Before kickoff or without a supported comparison, the feature shows an empty
-state. **Show the receipts** lists every earlier
-comparison game, with pagination, metric values, dates, and ESPN links.
+setting and insight card carry a **BETA** badge. The first result looks for
+oddities in the box score, like a team whose punts traveled farther than its
+offense. **Show the receipts** reveals the exact team totals and the math.
+The rules run locally, with no LLM or extra data service. The game ID breaks
+ties so the same snapshot and index give the same result on reload.
+
+**Another ridiculous stat** cycles through different topics and up to two
+historical comparisons. The archive search checks 20 metrics across overall team
+history, opponent, month, weekday and location. It favors broad comparisons and
+first-since claims. All nickname categories share one optional last spot in
+short rotations. A performance never gets repeated under different filters.
+Historical receipts list the earlier games with dates, values and ESPN links.
+Before kickoff or without enough evidence, the feature shows an empty state.
 
 Historical data comes from [nflverse team stats](https://nflreadr.nflverse.com/reference/load_team_stats.html)
 and [nflverse schedules](https://nflreadr.nflverse.com/reference/load_schedules.html).
@@ -160,8 +162,8 @@ use later games as evidence. Team history follows franchise relocations, while
 nickname classifications and display names use the season's identity. "Animal"
 means the team nickname, not the costumed mascot; Buffalo's Bills are not included.
 
-ESPN supplies live context. Its missing values stay null in the comparison engine,
-and live claims say "so far" and compare against completed games. Missing current
+ESPN supplies live context. Its missing values stay null in the comparison engine.
+Live claims say "so far" and historical comparisons use completed games. Missing current
 values cannot trigger claims, and low-total claims wait until the game is final.
 Generated insights stay at their labeled snapshot time while the box score polls;
 choose **Another ridiculous stat** to fetch a new snapshot. The existing insight
@@ -178,8 +180,8 @@ updates also pick up nflverse's subsequent stat corrections.
 For production, set a random **`CRON_SECRET`** of at least 32 characters in Vercel.
 The daily 10:00 UTC cron authenticates with that secret, backfills the archive on
 its first run, and subsequently refreshes the latest two seasons. Vercel cron jobs
-run only on production deployments. Preview databases must be seeded with the
-CLI; an unseeded preview displays an archive-unavailable message. To populate a
+run only on production deployments. Seed preview databases with the CLI for
+historical comparisons. An empty archive still allows box score math. To populate a
 new production database immediately after deployment, run `bun run stats:import`
 with that environment's database connection. An interrupted import resumes at
 the remaining seasons on the next run. Upstream or database failures preserve

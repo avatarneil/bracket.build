@@ -4,7 +4,7 @@ import { json } from "@/lib/bracket-api";
 import { getAccountSettings } from "@/lib/db/account-settings";
 import { fetchGameBoxscore } from "@/lib/espn-boxscore";
 import { loadHistoricalComparison } from "@/lib/db/historical-stats";
-import { generateFacts } from "@/lib/ridiculous-stats/engine";
+import { buildDeck } from "@/lib/ridiculous-stats/engine";
 import type { RidiculousResponse } from "@/lib/ridiculous-stats/types";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ even
       );
     if (!context)
       return empty(
-        "Historical comparisons cover regular-season and playoff games from 1999 onward. Try another game.",
+        "Ridiculous stats cover NFL regular-season and playoff games from 1999 onward. Try another game.",
       );
     if (context.status === "pre")
       return empty("Game-specific comparisons start after kickoff. Check back once play begins.");
@@ -45,30 +45,33 @@ export async function GET(request: Request, { params }: { params: Promise<{ even
       context.teams.map((t) => t.team),
       context.teams[0].date,
     );
-    if (!imports.length) return empty("The historical archive is being prepared. Try again later.");
-    // Completed games use the same corrected source as the historical cohort.
-    // Verify identity before substituting an imported box score for ESPN's.
+    // A head-to-head comparison needs both sides of the same snapshot.
+    let source: "ESPN" | "nflverse" = "ESPN";
     if (context.status === "final") {
-      for (const team of context.teams) {
-        const archived = target.find(
+      const [home, away] = context.teams.map((team) =>
+        target.find(
           (t) =>
             t.team === team.team &&
             t.opponent === team.opponent &&
             t.date === team.date &&
             t.phase === team.phase &&
             t.season === team.season,
-        );
-        if (archived?.metrics.points != null) team.metrics = archived.metrics;
+        ),
+      );
+      if (home?.metrics.points != null && away?.metrics.points != null) {
+        context.teams[0].metrics = home.metrics;
+        context.teams[1].metrics = away.metrics;
+        source = "nflverse";
       }
     }
-    const facts = generateFacts(
+    const facts = buildDeck(
       context,
       history,
       imports.map((i) => i.season),
     );
     if (!facts.length)
       return empty(
-        "This game’s stats don’t support a rare historical comparison yet. Try another game or check back as play continues and the archive updates.",
+        "No unusual comparison yet. Try another game or check back as more stats come in.",
       );
     const index = Number(rawIndex) % facts.length;
     return NextResponse.json(
@@ -79,6 +82,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ even
         index,
         live: context.status === "live",
         asOf: context.fetchedAt,
+        source,
       } satisfies RidiculousResponse,
       {
         headers: { "Cache-Control": "private, no-store" },
@@ -86,7 +90,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ even
     );
   } catch {
     return NextResponse.json(
-      { error: "Historical stats are temporarily unavailable. Try again." },
+      { error: "Ridiculous stats are temporarily unavailable. Try again." },
       { status: 503, headers: { "Cache-Control": "private, no-store" } },
     );
   }

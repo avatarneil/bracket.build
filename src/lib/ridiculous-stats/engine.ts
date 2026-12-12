@@ -1,8 +1,10 @@
-import { OPPONENT_GROUPS, teamName } from "./teams";
+import { boxScoreFacts } from "./box-score";
+import { nickname, OPPONENT_GROUPS, teamName } from "./teams";
 import {
   displayDate,
   METRICS,
   type GameContext,
+  type HistoricalFact,
   type Metric,
   type RidiculousFact,
   type TeamGame,
@@ -13,14 +15,15 @@ const MIN_INTERVENING_GAMES = 5;
 type Filter = {
   id: string;
   label: string;
-  wordplay?: boolean;
+  nicknameComparison?: true;
   matches: (game: TeamGame) => boolean;
 };
 
-function filterSets(target: TeamGame): Filter[][] {
+function comparisonFilters(target: TeamGame): Filter[] {
   const month = target.date.slice(5, 7);
   const weekday = new Date(`${target.date}T12:00:00Z`).getUTCDay();
-  const modifiers: Filter[] = [
+  return [
+    { id: "all", label: "", matches: () => true },
     {
       id: target.location,
       label:
@@ -38,29 +41,45 @@ function filterSets(target: TeamGame): Filter[][] {
     },
     {
       id: `weekday-${weekday}`,
-      label: `on ${["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"][weekday]}`,
+      label: `on a ${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][weekday]}`,
       matches: (g) => new Date(`${g.date}T12:00:00Z`).getUTCDay() === weekday,
     },
-  ];
-  const opponents: Filter[] = [
     {
       id: `opponent-${target.opponent}`,
-      label: `against ${teamName(target.opponent, target.season)}`,
+      label: `against the ${nickname(target.opponent, target.season)}`,
       matches: (g) => g.opponent === target.opponent,
     },
     ...OPPONENT_GROUPS.filter((group) => group.matches(target.opponent, target.season)).map(
-      (group) => ({ ...group, matches: (g: TeamGame) => group.matches(g.opponent, g.season) }),
+      (group): Filter => ({
+        ...group,
+        nicknameComparison: true,
+        matches: (g) => group.matches(g.opponent, g.season),
+      }),
     ),
   ];
-  return [
-    [],
-    ...modifiers.map((modifier) => [modifier]),
-    ...opponents.flatMap((opponent) => [
-      [opponent],
-      ...modifiers.map((modifier) => [opponent, modifier]),
-      [opponent, modifiers[0], modifiers[1]],
-    ]),
-  ];
+}
+
+const number = new Intl.NumberFormat("en-US").format;
+function performance(metric: Metric, value: number, live: boolean) {
+  const verbs: Partial<Record<Metric, string>> = {
+    points: "scored",
+    pointsAllowed: "allowed",
+    interceptionsMade: "made",
+    interceptionsThrown: live ? "thrown" : "threw",
+    sacksMade: "recorded",
+    fumblesLost: "lost",
+    fieldGoals: "made",
+  };
+  const verb = verbs[metric];
+  const noun = METRICS[metric].replace(/ (scored|allowed|made|thrown|lost)$/, "");
+  const singular =
+    noun === "penalties"
+      ? "penalty"
+      : noun === "completed passes"
+        ? "completed pass"
+        : noun.replace(/s$/, "");
+  const action = verb ? `${live ? "have " : ""}${verb}` : live ? "have" : "had";
+  return `${action} ${number(value)} ${Math.abs(value) === 1 ? singular : noun}${live ? " so far" : ""}`;
 }
 
 /** Only evidence present in the supplied archive can support a claim. Missing
@@ -69,10 +88,10 @@ export function generateFacts(
   context: GameContext,
   history: TeamGame[],
   importedSeasons: number[],
-): RidiculousFact[] {
+): HistoricalFact[] {
   // Every claim must be triggered by a measured performance in this game.
   if (context.status === "pre") return [];
-  const ranked: Array<RidiculousFact & { score: number; wordplay: boolean }> = [];
+  const ranked: Array<HistoricalFact & { score: number }> = [];
   const seasons = new Set(importedSeasons);
   for (const target of context.teams) {
     // Require a continuous archive through the selected game's season. A partial
@@ -80,36 +99,38 @@ export function generateFacts(
     let firstSeason = target.season;
     if (!seasons.has(firstSeason)) continue;
     while (seasons.has(firstSeason - 1)) firstSeason--;
-    const prior = history.filter(
-      (g) =>
-        g.team === target.team &&
-        g.phase === target.phase &&
-        g.season >= firstSeason &&
-        g.date < target.date,
-    );
+    const prior = history
+      .filter(
+        (g) =>
+          g.team === target.team &&
+          g.phase === target.phase &&
+          g.season >= firstSeason &&
+          g.season <= target.season &&
+          g.date < target.date,
+      )
+      .sort((a, b) => b.date.localeCompare(a.date) || a.gameId.localeCompare(b.gameId));
     const phase = target.phase === "REG" ? "regular-season" : "postseason";
     const name = teamName(target.team, target.season);
-    for (const filters of filterSets(target)) {
-      const cohort = prior
-        .filter((g) => filters.every((f) => f.matches(g)))
-        .sort((a, b) => b.date.localeCompare(a.date));
+    const us = nickname(target.team, target.season);
+    const them = nickname(target.opponent, target.season);
+    for (const filter of comparisonFilters(target)) {
+      const cohort = prior.filter(filter.matches);
       if (cohort.length < MIN_COMPARISONS) continue;
-      const scope = filters.length ? ` ${filters.map((f) => f.label).join(" ")}` : "";
+      const scope = filter.label ? ` ${filter.label}` : "";
       for (const metric of Object.keys(METRICS) as Metric[]) {
         const value = target.metrics[metric];
-        if (value == null) continue;
-        if (cohort.some((g) => g.metrics[metric] == null)) continue;
+        if (value == null || !Number.isFinite(value)) continue;
+        if (cohort.some((g) => !Number.isFinite(g.metrics[metric]))) continue;
         const values = cohort.map((g) => g.metrics[metric]!);
         const max = Math.max(...values);
         const min = Math.min(...values);
         const label = METRICS[metric];
-        const number = (n: number) => new Intl.NumberFormat("en-US").format(n);
         const base = {
-          wordplay: filters.some((f) => f.wordplay),
+          nicknameComparison: filter.nicknameComparison,
           metric,
           metricLabel: label,
           team: name,
-          filters: [`${phase} games`, ...filters.map((f) => f.label)],
+          filters: [`${phase} games`, filter.label].filter(Boolean),
           sampleSize: cohort.length,
           coverageStart: `${firstSeason} season`,
           cutoff: target.date,
@@ -122,11 +143,11 @@ export function generateFacts(
             value: g.metrics[metric]!,
           })),
         };
-        const id = `${target.team}:${metric}:${filters.map((f) => f.id).join(":")}`;
-        const score = filters.length * 5 + Math.log2(cohort.length);
+        const id = `${target.team}:${metric}:${filter.id}`;
+        const score = Math.log2(cohort.length);
         // Even live yardage can go down. Only compare the current snapshot's
         // highs with completed games; low-total claims must wait for the final.
-        const achievement = `${name} ${context.status === "live" ? "have" : "recorded"} ${number(value)} ${label}${context.status === "live" ? " so far" : ""} against ${teamName(target.opponent, target.season)} in this game`;
+        const achievement = `The ${us} ${performance(metric, value, context.status === "live")} against the ${them}.`;
         let hasSince = false;
         for (const direction of context.status === "final" ? ["high", "low"] : ["high"]) {
           const last = cohort.findIndex((g) =>
@@ -134,12 +155,15 @@ export function generateFacts(
           );
           if (last < MIN_INTERVENING_GAMES) continue;
           const previous = cohort[last];
+          const threshold =
+            direction === "high" ? `at least ${number(value)}` : `at most ${number(value)}`;
+          const zero = value === 0 && !metric.endsWith("Yards");
           ranked.push({
             ...base,
             id: `${id}:since:${direction}`,
             kind: "since",
             value,
-            text: `${achievement} — their first ${phase} game with ${direction === "high" ? "at least" : "at most"} ${number(value)} ${label}${scope} since ${displayDate(previous.date)} against ${teamName(previous.opponent, previous.season)}.`,
+            text: `${achievement} That’s their first ${phase} game${scope} with ${zero ? "a zero in that column" : threshold} since ${displayDate(previous.date)} against the ${nickname(previous.opponent, previous.season)}.`,
             score: score + 50 + Math.log2(last),
           });
           hasSince = true;
@@ -158,50 +182,85 @@ export function generateFacts(
             id: `${id}:record`,
             kind: "record",
             value,
-            text: `${achievement} — ${ties ? "tied for the" : "the"} ${extreme} in a ${phase} game${scope} in our archive from the ${firstSeason} season through this game.`,
+            text: `${achievement} That’s ${ties ? "tied for the" : "the"} ${extreme} they’ve had in a ${phase} game${scope} in our archive from the ${firstSeason} season through this game.`,
             score: score + 30 + (ties ? 0 : 5),
           });
         }
       }
     }
   }
-  // Prefer football context over letter counts, then first-since claims.
-  // Sort before deduplicating so equivalent cohorts keep the natural label.
+  // Prefer broad football context. A new filter doesn't make the same performance new.
   ranked.sort(
     (a, b) =>
-      Number(a.wordplay) - Number(b.wordplay) ||
+      Number(!!a.nicknameComparison) - Number(!!b.nicknameComparison) ||
       Number(b.kind === "since") - Number(a.kind === "since") ||
       b.score - a.score ||
       a.id.localeCompare(b.id),
   );
   const seen = new Set<string>();
-  let includedWordplay = false;
+  let includedNickname = false;
   const facts = ranked.filter((fact) => {
-    const key = `${fact.team}:${fact.metric}:${fact.kind}:${fact.receipts.map((r) => r.gameId).join(",")}`;
+    const key = `${fact.team}:${fact.metric}`;
     if (seen.has(key)) return false;
     seen.add(key);
-    // Odd/even and long nicknames share one slot across both teams and all
-    // metrics. Keep that slot even when it is the game's only supported fact.
-    if (fact.wordplay) {
-      if (includedWordplay) return false;
-      includedWordplay = true;
+    // All nickname comparisons (including birds, cats and animals) share one last slot.
+    if (fact.nicknameComparison) {
+      if (includedNickname) return false;
+      includedNickname = true;
     }
     return true;
   });
-  const result: RidiculousFact[] = [];
+  const result: HistoricalFact[] = [];
   while (facts.length) {
     const last = result.at(-1);
     // Team/metric variety must respect the category and claim priorities.
     const different = facts.findIndex(
       (f) =>
-        f.wordplay === facts[0].wordplay &&
+        f.nicknameComparison === facts[0].nicknameComparison &&
         f.kind === facts[0].kind &&
         f.metric !== last?.metric &&
         f.team !== last?.team,
     );
     const [fact] = facts.splice(Math.max(0, different), 1);
-    const { score: _score, wordplay: _wordplay, ...publicFact } = fact;
+    const { score: _score, ...publicFact } = fact;
     result.push(publicFact);
   }
   return result;
+}
+
+// The other side of the same play isn't a new lead, either.
+function subject(metric: Metric): Metric {
+  if (metric === "pointsAllowed") return "points";
+  if (metric === "interceptionsMade") return "interceptionsThrown";
+  return metric;
+}
+
+export function buildDeck(
+  context: GameContext,
+  history: TeamGame[],
+  seasons: number[],
+): RidiculousFact[] {
+  const box = boxScoreFacts(context);
+  const used = new Set(box.flatMap((fact) => fact.inputs.map(({ metric }) => subject(metric))));
+  const archive = generateFacts(context, history, seasons).filter(({ metric }) => {
+    const key = subject(metric);
+    if (used.has(key)) return false;
+    used.add(key);
+    return true;
+  });
+  // Keep the first click playful. Break up the jokes with real history, and
+  // stop before the rotation becomes a long list of near-identical records.
+  const deck: RidiculousFact[] = [...box];
+  const nicknameFact = archive.at(-1)?.nicknameComparison ? archive.pop() : undefined;
+  const first = archive[0];
+  if (first) {
+    deck.splice(1, 0, first);
+    const second =
+      archive.find((f) => f.kind !== first.kind) ??
+      archive.find((f) => f.team !== first.team) ??
+      archive[1];
+    if (second) deck.splice(3, 0, second);
+  }
+  if (nicknameFact && deck.length < 4) deck.push(nicknameFact);
+  return deck;
 }
