@@ -119,6 +119,16 @@
   --sidebar-ring: #737373;
 }
 
+/* iOS blurs roughly 20px of page content below the PWA status bar, so anything pinned near
+   the top needs this gap in addition to the safe-area inset. */
+:root {
+  --edge-gap: 1.5rem;
+  --pinned-top: calc(env(safe-area-inset-top, 0px) + var(--edge-gap));
+  --pinned-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--edge-gap));
+  --dialog-center-y: calc(50% + (var(--pinned-top) - var(--pinned-bottom)) / 2);
+  --dialog-max-height: min(90dvh, calc(100dvh - var(--pinned-top) - var(--pinned-bottom)));
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

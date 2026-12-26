@@ -49,7 +49,7 @@ export function WelcomeDialog({ open, onComplete, onSkip }: WelcomeDialogProps) 
             (event.currentTarget as HTMLElement).focus();
           }
         }}
-        className="max-h-[90dvh] overflow-y-auto border-zinc-700 bg-zinc-900 text-white sm:max-w-md"
+        className="border-zinc-700 bg-zinc-900 text-white sm:max-w-md"
       >
         <DialogHeader className="text-left">
           <DialogTitle className="text-2xl tracking-tight">Your playoff bracket</DialogTitle>
