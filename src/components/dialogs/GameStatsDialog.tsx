@@ -456,7 +456,7 @@ export function GameStatsDialog({
       <DialogContent
         data-testid="game-stats-dialog"
         aria-describedby={undefined}
-        className="flex h-[90dvh] w-[calc(100%-1rem)] max-w-none max-h-[90dvh] overflow-hidden border-white/15 bg-zinc-900 p-0 text-white sm:max-w-lg md:max-w-xl lg:max-w-xl"
+        className="flex h-(--dialog-max-height) w-[calc(100%-1rem)] max-w-none overflow-hidden border-white/15 bg-zinc-900 p-0 text-white sm:max-w-lg md:max-w-xl lg:max-w-xl"
         showCloseButton={false}
       >
         <DialogTitle className="sr-only">{gameDetailsLabel}</DialogTitle>

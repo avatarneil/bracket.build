@@ -73,6 +73,12 @@ export default function RootLayout({
           appearance={{
             theme: shadcn,
             elements: {
+              // Keep account modals out from under the PWA status bar and home indicator.
+              modalBackdrop: {
+                boxSizing: "border-box",
+                paddingTop: "env(safe-area-inset-top, 0px)",
+                paddingBottom: "env(safe-area-inset-bottom, 0px)",
+              },
               formFieldInput: { minHeight: "44px", fontSize: "16px" },
               formButtonPrimary: { minHeight: "44px", touchAction: "manipulation" },
               socialButtonsIconButton: {

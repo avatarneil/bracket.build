@@ -219,7 +219,7 @@ function BracketApp() {
               "flex w-full min-w-0 flex-col items-center",
               !isPostseason && "max-w-6xl",
               splitView &&
-                "dashboard:sticky dashboard:top-6 dashboard:h-[calc(100dvh-113px-env(safe-area-inset-top,0px))] dashboard:min-h-96",
+                "dashboard:sticky dashboard:top-(--pinned-top) dashboard:h-[calc(100dvh-113px-env(safe-area-inset-top,0px))] dashboard:min-h-96",
             )}
           >
             {visibleSchedule && (
