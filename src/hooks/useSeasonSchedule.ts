@@ -94,6 +94,8 @@ export function useSeasonSchedule() {
       params.delete("view");
       params.delete("game");
       params.delete("tab");
+      params.delete("team");
+      params.delete("conf");
       router.replace(`${pathname}?${params.toString()}`, { scroll: false });
     },
     [pathname, router, searchParams],

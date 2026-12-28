@@ -56,6 +56,7 @@ interface ESPNCompetitor {
 }
 
 interface ESPNCompetition {
+  neutralSite?: boolean;
   notes?: Array<{ headline?: string }>;
   date: string;
   venue?: { fullName?: string };
@@ -65,6 +66,7 @@ interface ESPNCompetition {
     displayClock: string;
     period: number;
     type: {
+      name?: string;
       state: "pre" | "in" | "post";
       completed: boolean;
       shortDetail?: string;
@@ -312,6 +314,59 @@ export async function fetchSeasonSchedule(
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()),
     fetchedAt: Date.now(),
   };
+}
+
+export interface RegularSeasonGame extends ScheduleGame {
+  week: number;
+  neutralSite: boolean;
+}
+
+interface CachedWeek {
+  games: RegularSeasonGame[];
+  expiresAt: number;
+}
+
+const HOUR = 60 * 60 * 1000;
+const weekCache = new Map<string, CachedWeek>();
+
+async function fetchRegularSeasonWeek(seasonYear: number, week: number) {
+  const key = `${seasonYear}-${week}`;
+  const now = Date.now();
+  const cached = weekCache.get(key);
+  if (cached && cached.expiresAt > now) return cached.games;
+
+  const response = await fetchScoreboard("nfl", scoreboardParams(seasonYear, "regular", week));
+  const games = (response.events ?? []).flatMap((event): RegularSeasonGame[] => {
+    const competition = event.competitions[0];
+    const game = parseGame(event, "nfl");
+    // A canceled game never counts in the standings (Bills–Bengals, 2022).
+    if (!game || competition.status.type.name === "STATUS_CANCELED") return [];
+    return [{ ...game, week, neutralSite: competition.neutralSite ?? false }];
+  });
+  // Only weeks being played can change from minute to minute.
+  const settled = games.every(
+    (game) => game.isComplete || new Date(game.date).getTime() > now + 24 * HOUR,
+  );
+  if (settled && games.length > 0) weekCache.set(key, { games, expiresAt: now + HOUR });
+  return games;
+}
+
+/** Every regular-season game of the current NFL season, played or not. */
+export async function fetchCurrentRegularSeason() {
+  const current = await fetchScoreboard("nfl");
+  const seasonYear = current.season?.year;
+  const calendar = current.leagues?.[0]?.calendar?.find(
+    (entry) => Number.parseInt(entry.value, 10) === PHASE_TO_TYPE.regular,
+  );
+  if (!seasonYear || !calendar) throw new Error("No current NFL regular season is available");
+  const weeks = await Promise.all(
+    scheduleWeeks(calendar).map((week) => fetchRegularSeasonWeek(seasonYear, week.number)),
+  );
+  // Odds from part of a schedule would look plausible and be wrong.
+  if (weeks.some((games) => games.length === 0)) {
+    throw new Error("The NFL regular season schedule is incomplete");
+  }
+  return { seasonYear, games: weeks.flat() };
 }
 
 // Only playoff-labeled events can establish a field; ordinary rankings and bowl

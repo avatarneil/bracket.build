@@ -9,6 +9,7 @@ A season-aware NFL and FBS college football schedule and playoff bracket builder
 - 🗓️ Current and prior-season schedules with week dates, live details, and final scores
 - 🖥️ Wide-screen schedule sidebar with inline, auto-refreshing live game details
 - 🔒 Postseason picks unlock only after that season's playoff schedule is posted
+- 📊 NFL playoff picture with odds, win/loss swings, and paths before the field is set
 - ⏭️ Phase and week navigation for upcoming games
 - 🏈 Full playoff bracket with Wild Card, Divisional, Championship, and Super Bowl rounds
 - 💾 Automatic progress saving with localStorage
@@ -30,6 +31,24 @@ image export, and NFL historical insights remain NFL-only. CFP picks require a c
 consistent field in ESPN's playoff feed; ordinary rankings never unlock a bracket.
 The 2025 field is available by selecting the prior season. Current-season picks wait
 for the published field, and partial feeds show an explicit unavailable state.
+
+## NFL playoff picture
+
+Until the current season's playoff matchups are posted, **Postseason** shows every
+team's playoff odds, the odds after a win and after a loss in its next game, and the
+combinations of results that get it in. It appears once the regular season starts, and
+the selected team and conference are deep-linkable.
+
+`src/lib/playoff-picture` plays out the remaining schedule 20,000 times. Ratings come
+from this season's scoring margins and home field; live games use the current score and
+clock. Seeding follows the NFL's
+[tiebreaking procedures](https://www.nfl.com/standings/tie-breaking-procedures) and is
+tested against the real 2022–2025 conference orders. Points-based tiebreakers apply only
+once every game is final; until then those rare ties are simulated as a coin toss.
+
+Exact paths appear when 50 or fewer games are left. Each must survive a targeted search
+for a finish that breaks it, but future tied games are not considered. Clinched and
+eliminated labels come only from ESPN's standings, never from the simulation.
 
 ## Getting Started
 
