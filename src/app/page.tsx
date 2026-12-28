@@ -1,6 +1,7 @@
 "use client";
 
 import { CollegePlayoffBracket } from "@/components/bracket/CollegePlayoffBracket";
+import Link from "next/link";
 import { Suspense, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AccountControls } from "@/components/AccountControls";
 import { BracketControls } from "@/components/BracketControls";
@@ -14,6 +15,7 @@ import { SeasonSelector } from "@/components/SeasonSelector";
 import { LiveGamesView } from "@/components/views/LiveGamesView";
 import { LiveGamesDashboard } from "@/components/views/LiveGamesDashboard";
 import { SeasonScheduleView } from "@/components/views/SeasonScheduleView";
+import { PlayoffPictureView } from "@/components/views/PlayoffPictureView";
 import { ViewToggle } from "@/components/views/ViewToggle";
 import { BracketProvider, useBracket } from "@/contexts/BracketContext";
 import { GameDialogProvider, useGameDialog } from "@/contexts/GameDialogContext";
@@ -83,6 +85,14 @@ function BracketApp() {
     visibleSchedule?.seasonYear === PLAYOFF_SEASON_YEAR;
 
   const awaitingPlayoffs = !!visibleSchedule && isPostseason && !isCollege && !postseasonAvailable;
+  // Until the matchups are posted, the current season's race takes their place.
+  const pictureAvailable =
+    !!visibleSchedule &&
+    !isCollege &&
+    !postseasonAvailable &&
+    visibleSchedule.seasonYear === visibleSchedule.currentSeasonYear &&
+    visibleSchedule.currentPhase !== "preseason";
+  const showPicture = awaitingPlayoffs && pictureAvailable;
 
   useEffect(() => {
     registerScheduleGames(
@@ -117,9 +127,11 @@ function BracketApp() {
         ? "NFL Preseason"
         : visibleSchedule.phase === "regular"
           ? "NFL Regular Season"
-          : "NFL Playoffs";
+          : showPicture
+            ? "NFL Playoff Picture"
+            : "NFL Playoffs";
     document.title = `${isCollege ? (visibleSchedule.phase === "postseason" ? "College Football Bowls & CFP" : "College Football") : phaseLabel} ${visibleSchedule.seasonYear} | bracket.build`;
-  }, [visibleSchedule, isCollege]);
+  }, [visibleSchedule, isCollege, showPicture]);
 
   // Check for playoff kickoff on schedule refresh. Once a game starts,
   // BracketProvider receives score updates through the standings stream.
@@ -226,7 +238,8 @@ function BracketApp() {
               <div
                 className={cn(
                   "w-full",
-                  isPostseason && (showBracket ? "max-w-[49rem]" : "max-w-2xl"),
+                  isPostseason &&
+                    (showPicture ? "max-w-6xl" : showBracket ? "max-w-[49rem]" : "max-w-2xl"),
                 )}
               >
                 <div className="flex items-center gap-1 sm:gap-3">
@@ -240,7 +253,10 @@ function BracketApp() {
                       league={league}
                       selectedPhase={selectedPhase}
                       currentPhase={visibleSchedule.currentPhase}
-                      phaseAvailability={visibleSchedule.phaseAvailability}
+                      phaseAvailability={{
+                        ...visibleSchedule.phaseAvailability,
+                        postseason: postseasonAvailable || pictureAvailable,
+                      }}
                       onSelect={selectPhase}
                     />
                   )}
@@ -297,6 +313,10 @@ function BracketApp() {
                   onSelectWeek={selectWeek}
                 />
               </div>
+            ) : showPicture ? (
+              <div className="mt-4 flex w-full justify-center">
+                <PlayoffPictureView />
+              </div>
             ) : awaitingPlayoffs ? (
               <div className="mt-6 flex min-h-64 w-full max-w-2xl flex-col items-center justify-center rounded-xl border border-gray-800 px-6 text-center">
                 <h2 className="text-lg font-semibold text-white">Postseason schedule not posted</h2>
@@ -319,7 +339,15 @@ function BracketApp() {
             ) : (
               <LiveGamesView />
             )}
-            {visibleSchedule && !postseasonAvailable && !awaitingPlayoffs && (
+            {pictureAvailable && !isPostseason && (
+              <Link
+                href={`/?phase=postseason&season=${visibleSchedule.seasonYear}`}
+                className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-amber-300 hover:text-amber-100 focus-visible:outline-2 focus-visible:outline-white"
+              >
+                See the playoff picture
+              </Link>
+            )}
+            {visibleSchedule && !postseasonAvailable && !awaitingPlayoffs && !pictureAvailable && (
               <p id="postseason-status" className="mt-3 text-center text-xs text-zinc-400">
                 {seasonLabel} postseason unlocks when the {isCollege ? "bowl" : "playoff"} schedule
                 is posted.
